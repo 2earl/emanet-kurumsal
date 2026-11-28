@@ -62,6 +62,11 @@ const extra = new Map();
 export class Authorization extends WorkerEntrypoint {
   async permissionsOf({ subject, orgId }) {
     if (this.ctx.props?.service !== 'emanet') throw new Error('bind with props.service');
+    // Without an organization: 2earl-wide permissions, as Merkez reads them.
+    if (orgId === undefined) {
+      const staff = subject.id.startsWith('staff-') || subject.id.startsWith('both-');
+      return { permissions: staff ? ['emanet:control.review'] : [], roles: [], baseRole: null };
+    }
     const role = members(subject.id).find(([o]) => o === orgId)?.[2] ?? null;
     const given = extra.get(base(subject.id) + '|' + orgId) ?? [];
     const permissions = role ? [...new Set([...DEFAULTS[role], ...given])].sort() : [];
@@ -335,6 +340,7 @@ export class PartnerApi extends WorkerEntrypoint {
       onboarding_id: null, created_at: now() + invitationRequests.size });
     return ok({ id });
   }
+  async isAgent(uid) { return ok(uid.startsWith('agent-') || uid.startsWith('both-')); }
   async myInvitationRequest(uid) {
     const mine = [...invitationRequests.values()].filter((r) => r.user_id === uid)
       .sort((a, b) => b.created_at - a.created_at);

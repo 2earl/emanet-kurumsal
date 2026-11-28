@@ -89,10 +89,14 @@ export function noOrganization(
         body: `<p>Emanet is for organizations that hold seizure orders on vehicles: banks, wealth management companies, law firms and leasing companies. Tell 2earl about yours and the team will answer by email.</p>
               <p><a class="button" href="/request">${icon('mail')}<span>Ask for an invitation</span></a></p>`,
       });
-  const aside = card({
+  const aside = `${card({
     title: 'Already on Emanet?',
     body: `<p>If your organization already uses Emanet, ask its administrator to add you to it in your 2earl organization. Then sign in again.</p>`,
-  });
+  })}${card({
+    title: 'Looking for vehicles yourself?',
+    body: `<p>Field agents work in Emanet Saha, with the same 2earl account.</p>
+      <p><a class="button secondary" href="https://saha.emanet.dev/">${icon('car')}<span>Go to Emanet Saha</span></a></p>`,
+  })}`;
   return layout(
     'No organization yet',
     { signedIn: true },
