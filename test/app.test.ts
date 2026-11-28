@@ -315,3 +315,26 @@ describe('API keys', () => {
     ).not.toContain(key);
   });
 });
+
+describe('one sign-in from emanet.dev', () => {
+  const go = async (uid: string | null) =>
+    request('/giris', uid ? { headers: { Cookie: await signIn(uid) } } : {});
+
+  it('signs in first, then takes each person where their account has a place', async () => {
+    expect((await go(null)).headers.get('Location')).toBe('/signin?return=%2Fgiris');
+    expect((await go('member-1')).headers.get('Location')).toBe('/');
+    expect((await go('staff-1')).headers.get('Location')).toBe('https://merkez.emanet.dev/');
+    expect((await go('agent-1')).headers.get('Location')).toBe('https://saha.emanet.dev/');
+    // Nowhere yet: the page to ask for an invitation, which also points to Emanet Saha.
+    expect((await go('asker-1')).headers.get('Location')).toBe('/');
+  });
+
+  it('lets someone with more than one place choose', async () => {
+    const page = await go('both-1');
+    expect(page.status).toBe(200);
+    const html = await page.text();
+    expect(html).toContain('href="https://merkez.emanet.dev/"');
+    expect(html).toContain('href="https://saha.emanet.dev/"');
+    expect(html).not.toContain('Emanet Kurumsal</strong>');
+  });
+});

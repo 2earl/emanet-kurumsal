@@ -292,6 +292,33 @@ export function createApp(now: () => number) {
     );
   });
 
+  /**
+   * emanet.dev's one sign-in lands here (emanet.dev/giris → /giris): after signing in, each person
+   * goes where their account has a place. 2earl staff to Merkez, a partner's people here, agents
+   * to Saha; more than one, they choose; none, they can ask for an invitation or apply as an agent.
+   * The other apps sign them in again on their own, silently while login's session lasts.
+   */
+  app.get('/giris', async (c) => {
+    const session = c.get('session');
+    if (!session) return c.redirect('/signin?return=%2Fgiris', 302);
+    const [granted, partners, joining, agent] = await Promise.all([
+      authz(c.env)
+        .permissionsOf({ subject: { type: 'user', id: session.uid } })
+        .catch(() => ({ permissions: [] as string[] })),
+      partnersOf(c, session.uid),
+      isJoining(c, session.uid),
+      core(c.env).isAgent(session.uid),
+    ]);
+    const places: pages.Destination[] = [];
+    if (granted.permissions.includes('emanet:control.review')) places.push('merkez');
+    if (partners.length > 0 || joining) places.push('kurumsal');
+    if (agent.ok && agent.value) places.push('saha');
+    const only = places[0];
+    if (places.length === 1 && only) return c.redirect(pages.destinationHref(only), 302);
+    if (places.length > 1) return c.html(pages.whereTo(nav(c), places));
+    return c.redirect('/', 302);
+  });
+
   // ---- Asking for an invitation (no organization yet) -----------------------------------------
 
   const captcha = (c: AppContext) => {
