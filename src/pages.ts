@@ -148,6 +148,7 @@ export function layout(title: string, nav: Nav, body: string): string {
 <title>${esc(title)} · Emanet Kurumsal</title>
 <link rel="stylesheet" href="/app.css">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
+<script src="/app.js" defer></script>
 </head>
 <body class="shell">
 <a class="skip" href="#main">Skip to content</a>
@@ -601,25 +602,37 @@ export interface CaseFormValues {
 }
 
 /**
- * City and district of a place. The city is one of the 81 provinces; the district is typed with
- * the province's districts offered (all districts until a city is chosen, since the page runs no
- * script). Core accepts any spelling and stores the official one.
+ * City and district of a place: two searchable lists (public/app.js, the 2earl combobox). The
+ * district list holds every province's districts under its province; with the script it shows
+ * only the chosen province's, without it the grouped list still works. Core stores the official
+ * spelling.
  */
 function placeInputs(provinces: Province[] | null, city: string, district: string): string {
   if (provinces === null) {
     return `<label>District<input name="district" value="${esc(district)}" maxlength="60"></label>
          <label>City<input name="city" value="${esc(city)}" maxlength="60"></label>`;
   }
-  const chosen = provinces.find((p) => p.name === city);
-  const offered = chosen
-    ? chosen.districts
-    : [...new Set(provinces.flatMap((p) => p.districts))].sort((a, b) => a.localeCompare(b, 'tr'));
-  return `<label>City<select name="city" autocomplete="address-level1">
+  const known = provinces.some((p) => p.name === city && p.districts.includes(district));
+  return `<label>City<select name="city" autocomplete="address-level1" data-combo>
            <option value="">Choose a province</option>
            ${provinces.map((p) => `<option value="${esc(p.name)}"${p.name === city ? ' selected' : ''} translate="no">${esc(p.name)}</option>`).join('')}
          </select></label>
-         <label>District<input name="district" value="${esc(district)}" maxlength="60" list="districts" autocomplete="address-level2"></label>
-         <datalist id="districts">${offered.map((d) => `<option value="${esc(d)}">`).join('')}</datalist>`;
+         <label>District<select name="district" autocomplete="address-level2" data-combo data-combo-parent="city">
+           <option value="">Choose a district</option>
+           ${provinces
+             .map(
+               (p) =>
+                 `<optgroup label="${esc(p.name)}" translate="no">${p.districts
+                   .map(
+                     (d) =>
+                       `<option value="${esc(d)}"${p.name === city && d === district ? ' selected' : ''}>${esc(d)}</option>`,
+                   )
+                   .join(
+                     '',
+                   )}${p.name === city && district && !known ? `<option value="${esc(district)}" selected>${esc(district)}</option>` : ''}</optgroup>`,
+             )
+             .join('')}
+         </select></label>`;
 }
 
 export function caseForm(

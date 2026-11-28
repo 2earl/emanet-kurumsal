@@ -82,13 +82,15 @@ describe('asking for an invitation', () => {
     const cookie = await signIn('asker-5');
     const blank = await page('/request', cookie);
     const csp = blank.headers.get('Content-Security-Policy') ?? '';
-    expect(csp).toContain('script-src https://challenges.cloudflare.com');
+    expect(csp).toContain("script-src 'self' https://challenges.cloudflare.com");
     expect(csp).toContain('frame-src https://challenges.cloudflare.com');
     const html = await blank.text();
     expect(html).toContain('data-sitekey="1x00000000000000000000AA"');
     expect(html).toContain('data-action="invitation_request"');
     // Only this page may load the script.
-    expect((await request('/')).headers.get('Content-Security-Policy')).not.toContain('script-src');
+    expect((await request('/')).headers.get('Content-Security-Policy')).not.toContain(
+      'challenges.cloudflare.com',
+    );
     for (const [token, text] of [
       ['', 'Complete the check'],
       ['nope', 'The check didn’t pass'],

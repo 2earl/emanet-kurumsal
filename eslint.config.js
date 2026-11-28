@@ -7,8 +7,25 @@ export default tseslint.config(
   ...tseslint.configs.strictTypeChecked,
   {
     languageOptions: {
-      parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
+      parserOptions: {
+        projectService: { allowDefaultProject: ['public/*.js'] },
+        tsconfigRootDir: import.meta.dirname,
+      },
     },
   },
   { files: ['eslint.config.js'], ...tseslint.configs.disableTypeChecked },
+  // The one browser script: plain JavaScript, served as is.
+  {
+    files: ['public/**/*.js'],
+    ...tseslint.configs.disableTypeChecked,
+    languageOptions: {
+      globals: {
+        document: 'readonly',
+        window: 'readonly',
+        Event: 'readonly',
+        HTMLSelectElement: 'readonly',
+        HTMLOptGroupElement: 'readonly',
+      },
+    },
+  },
 );
