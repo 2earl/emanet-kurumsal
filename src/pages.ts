@@ -90,6 +90,9 @@ const ROLE_NAME: Record<OrgRole, string> = {
   auditor: 'Auditor',
 };
 
+/** Where the organization's people, roles and sign-in rules are managed (2earl/login). */
+export const LOGIN_ORIGIN = 'https://login.2earl.com';
+
 const SECTION_NAME: Record<NonNullable<Nav['current']>, string> = {
   dashboard: 'Overview',
   cases: 'Cases',
@@ -126,6 +129,8 @@ export function layout(title: string, nav: Nav, body: string): string {
         ${link('support', `/o/${org.id}/support`, 'mail', nav.answers ? ` <span class="count" translate="no">${String(nav.answers)}</span>` : '')}
         ${org.role === 'owner' || org.role === 'admin' ? link('integrations', `/o/${org.id}/keys`, 'plug') : ''}
         <a href="/docs/api">${icon('code')}<span>API documentation</span></a>
+        ${group('Organization')}
+        <a href="${LOGIN_ORIGIN}/orgs/${esc(org.id)}#members-heading" target="_blank" rel="noopener" title="Opens login.2earl.com in a new tab">${icon('agents')}<span>${org.role === 'owner' || org.role === 'admin' ? 'Team and roles' : 'Team'}</span>${icon('external')}</a>
       </nav>`
     : '';
   const account = nav.signedIn

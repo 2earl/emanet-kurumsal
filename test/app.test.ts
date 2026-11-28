@@ -44,6 +44,16 @@ describe('pages', () => {
     );
   });
 
+  it('links to the organization’s team in login', async () => {
+    const owner = await signIn('owner-1');
+    const page = await (await request('/o/org-1', { headers: { Cookie: owner } })).text();
+    expect(page).toContain('href="https://login.2earl.com/orgs/org-1#members-heading"');
+    expect(page).toContain('Team and roles');
+    const member = await signIn('member-1');
+    const plain = await (await request('/o/org-1', { headers: { Cookie: member } })).text();
+    expect(plain).toContain('>Team<');
+  });
+
   it('keeps people out of organizations they are not in, or that are not active', async () => {
     const member = await signIn('member-1');
     expect((await request('/o/org-2', { headers: { Cookie: member } })).status).toBe(404);

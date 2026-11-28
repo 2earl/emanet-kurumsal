@@ -4336,6 +4336,15 @@ form.rate button[aria-pressed='true'] {
   border-color: var(--fg);
   background: var(--surface-2);
 }
+
+/* A rail link that leaves Emanet (the team, in login): a small arrow says so. */
+.rail nav a .icon + span + .icon {
+  width: 0.9rem;
+  height: 0.9rem;
+  margin-left: auto;
+  opacity: 0.6;
+}
+
 /* ---- Combobox (2EARL_THEME.md → Combobox; combobox.js) ------------------------------------- */
 /* A long list to choose from (a province, a district): type to narrow it, arrows to move, Enter to
    choose. Without the script the plain select stays. */
