@@ -1,3 +1,5 @@
+import { picker } from './picker';
+import { MAX_FILE_BYTES, MAX_FILES } from './attachments';
 import type {
   Ticket,
   TicketThread,
@@ -288,8 +290,17 @@ const TICKET_LABEL: Record<Ticket['status'], string> = {
 
 /** The file picker of a support form: what may be attached, said before choosing. */
 const filesField = () =>
-  `<label>Photos or PDF files (optional) <input type="file" name="files" multiple accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf">
-     <span class="hint">Up to three files, 10 MB each: a screenshot, a document, an export. Never a password or an API key.</span></label>`;
+  picker({
+    kind: 'files',
+    id: 'pick-files',
+    name: 'files',
+    label: 'Photos or PDF files (optional)',
+    button: 'Choose files',
+    accept: 'image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf',
+    maxBytes: MAX_FILE_BYTES,
+    maxFiles: MAX_FILES,
+    hint: 'Up to three files, 10 MB each: a screenshot, a document, an export. Never a password or an API key.',
+  });
 
 /** The files of one message: pictures as thumbnails, PDFs as links with their size. */
 function messageFiles(

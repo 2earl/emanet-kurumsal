@@ -454,30 +454,32 @@ const pre = (code: string, label?: string) =>
 const VERIFY_NODE = `import { createHmac, timingSafeEqual } from 'node:crypto';
 
 // rawBody: the request body exactly as received (a string or Buffer), before JSON.parse.
+// header: Emanet-Signature. It may hold two v1 values (for a day after a new secret is made):
+// any one that matches is enough.
 export function verify(rawBody, header, secret, toleranceSeconds = 300) {
-  const parts = Object.fromEntries(header.split(',').map((p) => p.split('=')));
-  const t = Number(parts.t);
+  const parts = header.split(',').map((p) => p.split('='));
+  const t = Number(parts.find(([k]) => k === 't')?.[1]);
   if (!t || Math.abs(Date.now() / 1000 - t) > toleranceSeconds) return false;
   const expected = createHmac('sha256', secret).update(\`\${t}.\${rawBody}\`).digest('hex');
-  const given = String(parts.v1 ?? '');
-  return (
-    given.length === expected.length &&
-    timingSafeEqual(Buffer.from(given), Buffer.from(expected))
-  );
+  return parts
+    .filter(([k, v]) => k === 'v1' && v?.length === expected.length)
+    .some(([, v]) => timingSafeEqual(Buffer.from(v), Buffer.from(expected)));
 }`;
 
 const VERIFY_PYTHON = `import hashlib, hmac, time
 
 # raw_body: the request body exactly as received (bytes), before json.loads.
+# header: Emanet-Signature. It may hold two v1 values (for a day after a new secret is made):
+# any one that matches is enough.
 def verify(raw_body: bytes, header: str, secret: str, tolerance: int = 300) -> bool:
-    parts = dict(p.split("=", 1) for p in header.split(","))
-    t = int(parts.get("t", "0"))
+    parts = [p.split("=", 1) for p in header.split(",") if "=" in p]
+    t = int(next((v for k, v in parts if k == "t"), "0"))
     if not t or abs(time.time() - t) > tolerance:
         return False
     expected = hmac.new(
         secret.encode(), f"{t}.".encode() + raw_body, hashlib.sha256
     ).hexdigest()
-    return hmac.compare_digest(parts.get("v1", ""), expected)`;
+    return any(hmac.compare_digest(v, expected) for k, v in parts if k == "v1")`;
 
 function endpoint(e: Endpoint, base: string, l: Loc): string {
   const T = (en: string, tr: string) => (l === 'tr' ? tr : en);
@@ -703,7 +705,9 @@ ${JSON.stringify(EVENT_EXAMPLES['case.delivered'])}`,
       T('A delivery', 'Bir gönderim'),
     )}
     <h3>${T('Verify the signature', 'İmzayı doğrulayın')}</h3>
-    <p>${T('Each request is signed with the webhook’s secret (shown once when you create the webhook). <code>Emanet-Signature</code> is <code>t=&lt;unix time&gt;,v1=&lt;hex&gt;</code>, where the hex is HMAC-SHA256 of <code>&lt;t&gt;.&lt;raw body&gt;</code>. Compute it over the body exactly as received, compare in constant time, and refuse a <code>t</code> more than five minutes from your clock.', 'Her istek webhook’un gizli anahtarıyla imzalanır (webhook oluşturulurken bir kez gösterilir). <code>Emanet-Signature</code>, <code>t=&lt;unix zamanı&gt;,v1=&lt;hex&gt;</code> biçimindedir; hex, <code>&lt;t&gt;.&lt;ham gövde&gt;</code> değerinin HMAC-SHA256 özetidir. Özeti gövdenin alındığı hâli üzerinden hesaplayın, sabit zamanlı karşılaştırın ve saatinizden beş dakikadan fazla sapan <code>t</code> değerini reddedin.')}</p>
+    <p>${T('Each request is signed with the webhook’s secret. Emanet makes the secret when you add the webhook and shows it once; keep it like a password. <code>Emanet-Signature</code> is <code>t=&lt;unix time&gt;,v1=&lt;hex&gt;</code>, where the hex is HMAC-SHA256 of <code>&lt;t&gt;.&lt;raw body&gt;</code>. Compute it over the body exactly as received, compare in constant time, and refuse a <code>t</code> more than five minutes from your clock.', 'Her istek webhook’un gizli anahtarıyla imzalanır. Anahtarı webhook’u eklediğinizde Emanet oluşturur ve bir kez gösterir; bir parola gibi saklayın. <code>Emanet-Signature</code>, <code>t=&lt;unix zamanı&gt;,v1=&lt;hex&gt;</code> biçimindedir; hex, <code>&lt;t&gt;.&lt;ham gövde&gt;</code> değerinin HMAC-SHA256 özetidir. Özeti gövdenin alındığı hâli üzerinden hesaplayın, sabit zamanlı karşılaştırın ve saatinizden beş dakikadan fazla sapan <code>t</code> değerini reddedin.')}</p>
+    <p>${T('<strong>A new secret</strong> (Integrations → Webhooks → New secret) doesn’t stop deliveries: for 24 hours each request carries two <code>v1</code> values, the new secret’s first and the previous one’s second. Accept the request if any <code>v1</code> matches, deploy the new secret, and nothing is missed.', '<strong>Yeni gizli anahtar</strong> (Entegrasyonlar → Webhook’lar → Yeni gizli anahtar) gönderimi durdurmaz: 24 saat boyunca her istekte iki <code>v1</code> değeri olur; önce yeni anahtarınki, sonra öncekininki. Herhangi bir <code>v1</code> eşleşirse isteği kabul edin, yeni anahtarı devreye alın; hiçbir şey kaçmaz.')}</p>
+    <p>${T('<strong>Send a test</strong> on the same page posts a <code>webhook.test</code> event at once, signed like any other, and shows what your address answered. It never comes from <code>/events</code> and doesn’t count towards switching a webhook off.', 'Aynı sayfadaki <strong>Deneme gönder</strong>, diğerleri gibi imzalı bir <code>webhook.test</code> olayını hemen gönderir ve adresinizin yanıtını gösterir. Bu olay <code>/events</code> uç noktasında yer almaz ve webhook’un kapatılmasında sayılmaz.')}</p>
     <div class="samples">${pre(VERIFY_NODE, 'Node.js')}${pre(VERIFY_PYTHON, 'Python')}</div>
     <h3>${T('Delivery, retries and order', 'Gönderim, yeniden deneme ve sıra')}</h3>
     <ul>
@@ -733,6 +737,7 @@ ${JSON.stringify(EVENT_EXAMPLES['case.delivered'])}`,
   <section id="changelog">
     <h2>${T('Changelog', 'Değişiklik günlüğü')}</h2>
     <table><thead><tr><th>${T('Version', 'Sürüm')}</th><th>${T('Date', 'Tarih')}</th><th>${T('Change', 'Değişiklik')}</th></tr></thead><tbody>
+      <tr><td>1.4.0</td><td>2026-11-28</td><td>${T('A webhook’s secret can be replaced from Kurumsal; for 24 hours both secrets sign (two <code>v1</code> values). A <code>webhook.test</code> event checks an address and its signature check.', 'Webhook’un gizli anahtarı Kurumsal’dan yenilenebilir; 24 saat boyunca iki anahtar da imzalar (iki <code>v1</code> değeri). <code>webhook.test</code> olayı adresi ve imza kontrolünü dener.')}</td></tr>
       <tr><td>1.3.0</td><td>2026-11-28</td><td>${T('A place’s <code>city</code> must be one of Turkey’s 81 provinces and its <code>district</code> a district of that province; any spelling or the plate code is accepted and the official name is stored and returned. Otherwise <code>invalid_place</code> with detail <code>city</code> or <code>district</code>.', 'Bir yerin <code>city</code> alanı Türkiye’nin 81 ilinden biri, <code>district</code> alanı o ilin bir ilçesi olmalıdır; her yazım ya da plaka kodu kabul edilir, resmî ad saklanır ve döndürülür. Aksi hâlde detail <code>city</code> ya da <code>district</code> olan <code>invalid_place</code>.')}</td></tr>
       <tr><td>1.2.0</td><td>2026-11-28</td><td>${T('OpenAPI 3.1 document published. The number of webhooks per organization and the failures after which one is switched off are now set by Emanet per deployment.', 'OpenAPI 3.1 belgesi yayımlandı. Kurum başına webhook sayısı ve webhook’un kaç hatadan sonra kapatılacağı artık Emanet tarafından ayarlanıyor.')}</td></tr>
       <tr><td>1.1.0</td><td>2026-11-27</td><td>${T('Keys work only for active partners (<code>partner_not_active</code>). New conflict <code>delivery_in_review</code>. Each webhook delivery is signed with the time it is sent.', 'Anahtarlar yalnızca etkin kurumlar için çalışır (<code>partner_not_active</code>). Yeni çakışma <code>delivery_in_review</code>. Her webhook gönderimi gönderildiği zamanla imzalanır.')}</td></tr>
