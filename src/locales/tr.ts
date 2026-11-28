@@ -18,6 +18,7 @@ export const tr: Catalog = {
   ],
   monthsShort: ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'],
   messages: {
+    'Choose a district': 'İlçe seçin',
     Team: 'Ekip',
     'Team and roles': 'Ekip ve roller',
     'Opens login.2earl.com in a new tab': 'login.2earl.com’u yeni sekmede açar',

@@ -4344,3 +4344,111 @@ form.rate button[aria-pressed='true'] {
   margin-left: auto;
   opacity: 0.6;
 }
+
+/* ---- Combobox (2EARL_THEME.md → Combobox; combobox.js) ------------------------------------- */
+/* A long list to choose from (a province, a district): type to narrow it, arrows to move, Enter to
+   choose. Without the script the plain select stays. */
+
+.combo {
+  position: relative;
+}
+
+.combo-input {
+  padding-right: 2.5rem !important;
+}
+
+.combo-input:disabled {
+  background: var(--sunken);
+  color: var(--muted);
+}
+
+.combo > .combo-toggle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 100%;
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0 9px 9px 0;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  transform: none;
+}
+
+.combo > .combo-toggle:hover,
+.combo > .combo-toggle:active {
+  color: var(--ink);
+  background: none;
+  transform: none;
+}
+
+.combo-input[aria-expanded='true'] + .combo-toggle svg {
+  transform: rotate(180deg);
+}
+
+.combo-list {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  max-height: min(18rem, 50vh);
+  margin: 0;
+  padding: 0.3rem;
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  background: var(--paper);
+  box-shadow: var(--shadow-card, 0 8px 24px rgb(0 0 0 / 0.12));
+  font-weight: 400;
+}
+
+.combo-list [role='option'] {
+  padding: 0.5rem 0.65rem;
+  border-radius: 7px;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.combo-list [role='option']:hover,
+.combo-list [role='option'].is-active {
+  background: var(--tint);
+}
+
+.combo-list [role='option'][aria-selected='true'] {
+  font-weight: 600;
+}
+
+.combo-list [role='option'][aria-selected='true']::after {
+  content: ' ✓';
+  color: var(--action);
+}
+
+.combo-list mark {
+  padding: 0;
+  background: none;
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: var(--action);
+  text-underline-offset: 2px;
+}
+
+.combo-empty,
+.combo-more {
+  padding: 0.5rem 0.65rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+@media (forced-colors: active) {
+  .combo-list [role='option'].is-active {
+    outline: 2px solid Highlight;
+  }
+}

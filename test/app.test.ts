@@ -69,7 +69,11 @@ describe('pages', () => {
     expect(page).toContain('name="case.portfolio"');
     // The city from core's list of provinces, the district offered from the districts.
     expect(page).toContain('<option value="İstanbul" translate="no">İstanbul</option>');
-    expect(page).toContain('<datalist id="districts">');
+    // Both are searchable lists (the 2earl combobox): the districts grouped by province.
+    expect(page).toContain('name="city" autocomplete="address-level1" data-combo');
+    expect(page).toContain('data-combo-parent="city"');
+    expect(page).toContain('<optgroup label="İstanbul" translate="no">');
+    expect(page).toContain('<script src="/app.js" defer></script>');
     const saved = await post('/o/org-1/cases/new', member, {
       plate: '34 abc 123',
       vin: 'VF1RJA00061234567',
@@ -137,10 +141,10 @@ describe('pages', () => {
     expect(nowhere.status).toBe(422);
     const again = await nowhere.text();
     expect(again).toContain('That district isn’t in the chosen province.');
-    // The chosen city stays chosen, and only its districts are offered.
+    // The chosen city stays chosen; the district list keeps what was typed under its province, and
+    // the script offers only that province's districts.
     expect(again).toContain('<option value="İstanbul" selected translate="no">');
     expect(again).toContain('<option value="Kadıköy">');
-    expect(again).not.toContain('<option value="Çankaya">');
   });
 
   it('lets auditors read but not write', async () => {

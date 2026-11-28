@@ -82,22 +82,32 @@ export function safeReturnTo(value: string | undefined | null): string | null {
   return url.origin === base ? `${url.pathname}${url.search}` : null;
 }
 
-/** Strict CSP: no scripts at all, no framing, forms post only to this origin. */
-export const CSP = [
+/**
+ * Strict CSP: scripts only from this site (public/app.js, the combobox; nothing inline), no
+ * framing, forms post only to this origin and login.
+ */
+const DIRECTIVES = [
   "default-src 'none'",
+  "script-src 'self'",
   "style-src 'self'",
   "img-src 'self'",
   "font-src 'self'",
   "form-action 'self' https://login.2earl.com",
   "frame-ancestors 'none'",
   "base-uri 'none'",
-].join('; ');
+];
+export const CSP = DIRECTIVES.join('; ');
 
 /**
  * The invitation request page only: Cloudflare Turnstile's script and frame (src/captcha.ts).
  * Chosen by path in the middleware, so no other page can widen its own policy.
  */
-export const CAPTCHA_CSP = `${CSP}; script-src https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com`;
+export const CAPTCHA_CSP = [
+  ...DIRECTIVES.map((d) =>
+    d === "script-src 'self'" ? "script-src 'self' https://challenges.cloudflare.com" : d,
+  ),
+  'frame-src https://challenges.cloudflare.com',
+].join('; ');
 
 export const SECURITY_HEADERS: Readonly<Record<string, string>> = {
   'Strict-Transport-Security': 'max-age=63072000; includeSubDomains; preload',
