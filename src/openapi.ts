@@ -50,16 +50,22 @@ export const ERRORS: {
     tr: 'İmleç bu API tarafından verilmemiş. İmleçsiz yeniden başlayın.',
   },
   {
-    code: 'invalid_key',
+    code: 'invalid_token',
     status: 401,
-    en: 'No API key, or the key is wrong, revoked or expired.',
-    tr: 'API anahtarı yok ya da anahtar hatalı, iptal edilmiş veya süresi dolmuş.',
+    en: 'No access token, or it is expired, for another site, or not a service account’s. Get a new one from login.2earl.com.',
+    tr: 'Erişim belirteci yok ya da süresi dolmuş, başka bir site için verilmiş veya bir hizmet hesabına ait değil. login.2earl.com’dan yenisini alın.',
+  },
+  {
+    code: 'auth_unavailable',
+    status: 503,
+    en: 'Your token couldn’t be checked just now. Retry after Retry-After.',
+    tr: 'Belirteciniz şu anda doğrulanamadı. Retry-After kadar bekleyip yeniden deneyin.',
   },
   {
     code: 'insufficient_scope',
     status: 403,
-    en: 'The key lacks the permission this endpoint needs.',
-    tr: 'Anahtarda bu uç noktanın gerektirdiği izin yok.',
+    en: 'The token lacks the permission this endpoint needs: give the key that permission, then get a new token.',
+    tr: 'Belirteçte bu uç noktanın gerektirdiği izin yok: anahtara bu izni verin, ardından yeni bir belirteç alın.',
   },
   {
     code: 'partner_not_active',
@@ -341,12 +347,27 @@ export const EVENT_EXAMPLES = {
   },
 } as const;
 
-/** The OpenAPI document for the API served at `origin`. */
-export function openapi(origin: string): Schema {
-  const auth = [{ apiKey: [] }] as Json;
+/** The OpenAPI document for the API served at `origin`, with tokens from `loginOrigin`. */
+export function openapi(origin: string, loginOrigin: string): Schema {
+  const doc = build(origin, loginOrigin);
+  // Each operation names the one scope it needs (its description says "Needs `…`").
+  const paths =
+    (doc as { paths?: Record<string, Record<string, { description?: string; security?: Json }>> })
+      .paths ?? {};
+  for (const item of Object.values(paths)) {
+    for (const op of Object.values(item)) {
+      const scope = /Needs `(emanet:[a-z.]+)`/.exec(op.description ?? '')?.[1];
+      if (scope) op.security = [{ login: [scope] }] as Json;
+    }
+  }
+  return doc;
+}
+
+function build(origin: string, loginOrigin: string): Schema {
+  const auth = [{ login: [] }] as Json;
   const common = {
-    '401': errorResponse('No valid API key.', ['invalid_key']),
-    '403': errorResponse('The key may not do this, or the organization isn’t active.', [
+    '401': errorResponse('No valid access token.', ['invalid_token']),
+    '403': errorResponse('The token may not do this, or the organization isn’t active.', [
       'insufficient_scope',
       'partner_not_active',
     ]),
@@ -409,7 +430,7 @@ export function openapi(origin: string): Schema {
           operationId: 'upsertCase',
           summary: 'Add or update a case',
           description:
-            'Adds a case, or updates your case with the same `external_ref`. Sending a case again also confirms that its seizure order still stands, which moves `expires_at` forward. Needs `cases:write`.',
+            'Adds a case, or updates your case with the same `external_ref`. Sending a case again also confirms that its seizure order still stands, which moves `expires_at` forward. Needs `emanet:cases.write`.',
           requestBody: {
             required: true,
             content: jsonBody(ref('CaseInput'), CASE_EXAMPLE as unknown as Json),
@@ -441,7 +462,7 @@ export function openapi(origin: string): Schema {
           operationId: 'listCases',
           summary: 'List cases',
           description:
-            'Your cases, oldest change first, in pages. Pass `next_cursor` back as `cursor` until it is `null`. To sync, remember the largest `updated_at` you have seen and pass it as `updated_since`. Needs `cases:read`.',
+            'Your cases, oldest change first, in pages. Pass `next_cursor` back as `cursor` until it is `null`. To sync, remember the largest `updated_at` you have seen and pass it as `updated_since`. Needs `emanet:cases.read`.',
           parameters: [
             {
               name: 'status',
@@ -499,7 +520,7 @@ export function openapi(origin: string): Schema {
           tags: ['Cases'],
           operationId: 'getCase',
           summary: 'Get a case',
-          description: 'Needs `cases:read`.',
+          description: 'Needs `emanet:cases.read`.',
           parameters: [caseId],
           responses: {
             '200': {
@@ -517,7 +538,7 @@ export function openapi(origin: string): Schema {
           operationId: 'getCaseTimeline',
           summary: 'Get a case’s timeline',
           description:
-            'What happened to the case and when, oldest first. States and times only: never who the agent was. Needs `cases:read`.',
+            'What happened to the case and when, oldest first. States and times only: never who the agent was. Needs `emanet:cases.read`.',
           parameters: [caseId],
           responses: {
             '200': {
@@ -538,7 +559,7 @@ export function openapi(origin: string): Schema {
           operationId: 'withdrawCase',
           summary: 'Withdraw a case',
           description:
-            'Stops the search at once: the debt was paid, or the seizure order was lifted. Agents no longer see the vehicle unless another of its cases is active. No fee is owed. Needs `cases:write`.',
+            'Stops the search at once: the debt was paid, or the seizure order was lifted. Agents no longer see the vehicle unless another of its cases is active. No fee is owed. Needs `emanet:cases.write`.',
           parameters: [caseId],
           requestBody: {
             required: true,
@@ -576,7 +597,7 @@ export function openapi(origin: string): Schema {
           operationId: 'confirmCases',
           summary: 'Confirm cases',
           description:
-            'Confirms that the seizure orders of these cases still stand, which moves their `expires_at` forward by your organization’s confirmation interval. A case that isn’t confirmed in time expires and agents stop looking. IDs that aren’t yours or aren’t open are skipped. Needs `cases:write`.',
+            'Confirms that the seizure orders of these cases still stand, which moves their `expires_at` forward by your organization’s confirmation interval. A case that isn’t confirmed in time expires and agents stop looking. IDs that aren’t yours or aren’t open are skipped. Needs `emanet:cases.write`.',
           requestBody: {
             required: true,
             content: jsonBody(
@@ -619,7 +640,7 @@ export function openapi(origin: string): Schema {
           operationId: 'getSchema',
           summary: 'Get your custom fields',
           description:
-            'The extra fields Emanet has defined for your organization, per entity. Their keys are what `attributes` (case), `vehicle_attributes` (vehicle) and a place’s `attributes` accept. Needs `cases:read`.',
+            'The extra fields Emanet has defined for your organization, per entity. Their keys are what `attributes` (case), `vehicle_attributes` (vehicle) and a place’s `attributes` accept. Needs `emanet:cases.read`.',
           responses: {
             '200': {
               description: 'The fields, per entity.',
@@ -643,7 +664,7 @@ export function openapi(origin: string): Schema {
           operationId: 'listEvents',
           summary: 'List events',
           description:
-            'Events for your organization, oldest first. Keep the `next_cursor` you were given and pass it as `cursor` next time: you get only what is new. When nothing is new, `events` is empty and `next_cursor` is the cursor you sent. Use this instead of webhooks, or to catch up after your endpoint was down. Needs `events:read`.',
+            'Events for your organization, oldest first. Keep the `next_cursor` you were given and pass it as `cursor` next time: you get only what is new. When nothing is new, `events` is empty and `next_cursor` is the cursor you sent. Use this instead of webhooks, or to catch up after your endpoint was down. Needs `emanet:events.read`.',
           parameters: [
             {
               name: 'cursor',
@@ -689,7 +710,7 @@ export function openapi(origin: string): Schema {
           tags: ['Invoices'],
           operationId: 'listInvoices',
           summary: 'List invoices',
-          description: 'Your invoices, newest first (at most 500). Needs `invoices:read`.',
+          description: 'Your invoices, newest first (at most 500). Needs `emanet:invoices.read`.',
           responses: {
             '200': {
               description: 'The invoices.',
@@ -704,7 +725,7 @@ export function openapi(origin: string): Schema {
           tags: ['Invoices'],
           operationId: 'getInvoice',
           summary: 'Get an invoice',
-          description: 'An invoice with one line per delivered case. Needs `invoices:read`.',
+          description: 'An invoice with one line per delivered case. Needs `emanet:invoices.read`.',
           parameters: [
             {
               name: 'id',
@@ -765,12 +786,23 @@ export function openapi(origin: string): Schema {
     ),
     components: {
       securitySchemes: {
-        apiKey: {
-          type: 'http',
-          scheme: 'bearer',
-          bearerFormat: 'emk_…',
+        login: {
+          type: 'oauth2',
           description:
-            'An API key created under Integrations → API keys by an owner or admin of the organization. Send it as `Authorization: Bearer emk_…`. Each key has scopes: `cases:read`, `cases:write`, `events:read`, `invoices:read`.',
+            'A login.2earl.com service account of your organization, made under Integrations → API keys. Get a 15-minute token with `resource=' +
+            origin +
+            '` by signing a JWT with your private key (`private_key_jwt`, RFC 7523), by exchanging your workload’s OIDC token (RFC 8693), or with a secret. Send it as `Authorization: Bearer …`.',
+          flows: {
+            clientCredentials: {
+              tokenUrl: `${loginOrigin}/oauth/token`,
+              scopes: {
+                'emanet:cases.read': 'Read cases, timelines and custom fields',
+                'emanet:cases.write': 'Add, update, confirm and withdraw cases',
+                'emanet:events.read': 'Read events',
+                'emanet:invoices.read': 'Read invoices',
+              },
+            },
+          },
         },
       },
       schemas: {

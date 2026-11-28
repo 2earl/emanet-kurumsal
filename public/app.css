@@ -4574,3 +4574,31 @@ form.rate button[aria-pressed='true'] {
     border-color: Mark;
   }
 }
+
+/* API keys (login service accounts): only the fields of the chosen way to sign in show. */
+.cred-form .cred {
+  display: none;
+}
+.cred-form:has(.cred-kind option[value='public_key']:checked) .cred-public_key,
+.cred-form:has(.cred-kind option[value='jwks_uri']:checked) .cred-jwks_uri,
+.cred-form:has(.cred-kind option[value='federated']:checked) .cred-federated,
+.cred-form:has(.cred-kind option[value='secret']:checked) .cred-secret {
+  display: grid;
+  gap: 0.5rem;
+}
+.add-credential {
+  margin-top: 1rem;
+}
+.add-credential summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.add-credential form {
+  margin-top: 0.75rem;
+}
+.card-tools form {
+  display: inline;
+}
+button.secondary.danger {
+  color: var(--danger);
+}

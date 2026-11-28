@@ -5,7 +5,7 @@ import { PLACE_KINDS } from './core';
 import { card, facts, pageHead, split, stat, stats, tabs, wrapTables } from './dash';
 import { icon, scene, type IconName } from './icons';
 import { currentLocale, languageSwitcher } from './i18n';
-import { KEY_SCOPES, type ApiKey } from './keys';
+import { API_SCOPES, FEDERATION_PRESETS, READ_SCOPES, type Credential, type Key } from './keys';
 import { EVENT_TYPES, type Delivery, type Webhook } from './webhooks';
 
 /**
@@ -771,47 +771,202 @@ export function upload(
   return layout('Upload CSV', { ...nav, current: 'upload' }, body);
 }
 
+/** What a keys page shows after a change: a client ID and a secret to copy, or why it failed. */
+export type KeysOutcome =
+  | { created: { clientId: string; secret: string | null } }
+  | { added: { clientId: string; secret: string | null } }
+  | { error: string };
+
+/** login's refusals (src/keys.ts), in words. */
+const KEY_ERRORS: Record<string, string> = {
+  second_factor_required: 'Changing API keys needs a second factor in the last 15 minutes.',
+  not_admin: 'Only an owner or admin of this organization on login.2earl.com can manage API keys.',
+  login_unavailable: 'login.2earl.com can’t be reached just now. Try again in a minute.',
+  invalid_credential: 'Fill in the fields for the way you chose.',
+  invalid_keys:
+    'That isn’t a public key we can read. Paste a PEM public key, a certificate, a JWK or a JWK set.',
+  invalid_uri: 'The key set address must be an https address.',
+  invalid_issuer: 'The issuer must be an https address that publishes OpenID keys.',
+  invalid_subject: 'Give the subject exactly as your platform puts it in its tokens.',
+  invalid_audience: 'The audience must be up to 200 characters.',
+  invalid_expiry: 'The expiry date must be in the future.',
+  invalid_scopes: 'Choose at least one permission.',
+  invalid_networks: 'Write networks as CIDR ranges, like 203.0.113.0/24.',
+  invalid_name: 'Give the key a name of up to 60 characters.',
+  too_many: 'This organization has as many keys as login allows. Delete one first.',
+  too_many_secrets: 'A key holds at most two secrets. Remove the older one first.',
+  last_credential:
+    'A key needs at least one way to sign in. Add the new one before removing the last.',
+  not_found: 'That key no longer exists.',
+};
+
+const KIND_NAMES: Record<Credential['kind'], string> = {
+  public_key: 'Public key',
+  jwks_uri: 'Key set address',
+  federated: 'Workload identity',
+  secret: 'Secret',
+};
+
+const SCOPE_NAMES: Record<string, string> = {
+  'emanet:cases.read': 'Read cases',
+  'emanet:cases.write': 'Send and change cases',
+  'emanet:events.read': 'Read events',
+  'emanet:invoices.read': 'Read invoices',
+};
+
+/** One credential, in a line: what it is and what identifies it. */
+function credentialLine(orgId: string, key: Key, c: Credential, fresh: boolean): string {
+  const what =
+    c.kind === 'secret'
+      ? `<code translate="no">…${esc(c.secretHint ?? '')}</code>`
+      : c.kind === 'public_key'
+        ? `<code translate="no">${esc((c.kid ?? c.thumbprint ?? '').slice(0, 24))}</code>`
+        : c.kind === 'jwks_uri'
+          ? data(c.jwksUri ?? '')
+          : `${data(c.issuer ?? '')} · <code translate="no">${esc(c.subject ?? '')}</code>`;
+  const remove =
+    fresh && key.credentials.length > 1
+      ? `<form method="post" action="/o/${esc(orgId)}/keys/${esc(key.id)}/credentials/${esc(c.id)}/remove"><button class="secondary" type="submit">Remove</button></form>`
+      : '';
+  return `<tr><td>${KIND_NAMES[c.kind]}${c.label && c.label !== c.kind ? `<br><span class="hint">${data(c.label)}</span>` : ''}</td>
+    <td>${what}</td><td>${day(c.lastUsedAt)}</td><td>${c.expiresAt ? day(c.expiresAt) : '–'}</td><td class="actions">${remove}</td></tr>`;
+}
+
+/** The fields of one way to sign in; the shown set follows the choice (CSS `:has`). */
+function credentialFields(): string {
+  return `<label>How your system proves who it is <select name="kind" class="cred-kind">
+      <option value="public_key">Public key (recommended)</option>
+      <option value="jwks_uri">Key set address</option>
+      <option value="federated">Workload identity (GitHub Actions, GitLab, Google Cloud)</option>
+      <option value="secret">Secret</option>
+    </select></label>
+    <div class="cred cred-public_key"><label>Public key <textarea name="key" rows="5" spellcheck="false" translate="no" placeholder="-----BEGIN PUBLIC KEY-----"></textarea></label>
+      <p class="hint">Your system signs a short token with its private key for each request (private_key_jwt). Emanet and login keep only the public key, so nothing secret can leak from us.</p></div>
+    <div class="cred cred-jwks_uri"><label>Key set address <input name="uri" type="url" placeholder="https://bank.example/.well-known/jwks.json"></label>
+      <p class="hint">login reads your public keys from this address, so you rotate them on your side.</p></div>
+    <div class="cred cred-federated"><label>Issuer <select name="issuer">${FEDERATION_PRESETS.map(
+      (p) => `<option value="${esc(p.issuer)}">${esc(p.name)}</option>`,
+    ).join('')}</select></label>
+      <label>Subject <input name="subject" translate="no" placeholder="repo:ORG/REPO:ref:refs/heads/main"></label>
+      <label>Audience <input name="audience" translate="no" placeholder="https://login.2earl.com"></label>
+      <p class="hint">Your pipeline or cloud workload exchanges the token its platform gives it for an Emanet token. No secret is stored anywhere.</p></div>
+    <div class="cred cred-secret"><p class="hint">A secret is shown once. Prefer a public key: a secret can leak from wherever it is kept.</p></div>
+    <label>Label <input name="label" maxlength="60" placeholder="Production server"></label>`;
+}
+
 export function keysPage(
   nav: Nav,
-  keys: ApiKey[],
-  created: { key: string } | null,
-  error: string | null,
-  fresh: boolean,
+  view: {
+    keys: Key[] | null;
+    refusal: string | null;
+    fresh: boolean;
+    tokenEndpoint: string;
+    resource: string;
+    outcome: KeysOutcome | null;
+  },
 ): string {
   const org = nav.org;
   if (!org) throw new Error('keysPage needs an organization');
-  const rows = keys.length
-    ? `<table><thead><tr><th>Name</th><th>Key</th><th>Permissions</th><th>Last used</th><th>Expires</th><th></th></tr></thead><tbody>${keys
-        .map(
-          (
-            k,
-          ) => `<tr><td>${data(k.name)}</td><td><code translate="no">${esc(k.prefix)}_…</code></td><td translate="no">${esc(k.scopes.join(', '))}</td>
-            <td>${day(k.last_used_at)}</td><td>${k.revoked_at ? 'Revoked' : day(k.expires_at)}</td>
-            <td>${k.revoked_at ? '' : `<form method="post" action="/o/${org.id}/keys/${k.id}/revoke"><button class="secondary" type="submit">Revoke</button></form>`}</td></tr>`,
-        )
-        .join('')}</tbody></table>`
-    : '<p class="panel">No API keys yet.</p>';
+  const base = `/o/${esc(org.id)}/keys`;
+  const { fresh, keys } = view;
+  const verify = `<a href="/signin?second_factor=1&amp;return=${encodeURIComponent(base)}">Verify it now</a>`;
+  const reason = (r: string) => KEY_ERRORS[r] ?? `login.2earl.com refused the change (${esc(r)}).`;
+
+  let notice = '';
+  const out = view.outcome;
+  if (out && 'error' in out) {
+    notice = `<p class="error" role="alert">${reason(out.error)}${out.error === 'second_factor_required' ? ` ${verify}.` : ''}</p>`;
+  } else if (out) {
+    const made = 'created' in out ? out.created : out.added;
+    notice = `<div class="notice" role="status"><p><strong>${'created' in out ? 'Key created.' : 'Credential added.'}</strong></p>
+      <p>Client ID: <code translate="no">${esc(made.clientId)}</code></p>
+      ${made.secret ? `<p><strong>Copy the secret now. It won’t be shown again.</strong></p><code class="secret" translate="no">${esc(made.secret)}</code>` : ''}</div>`;
+  }
+
+  const keyCard = (k: Key) => {
+    const actions = fresh
+      ? `<form method="post" action="${base}/${esc(k.id)}/${k.status === 'active' ? 'disable' : 'enable'}"><button class="secondary" type="submit">${k.status === 'active' ? 'Switch off' : 'Switch on'}</button></form>
+         <form method="post" action="${base}/${esc(k.id)}/delete"><button class="secondary danger" type="submit">Delete</button></form>`
+      : '';
+    const add = fresh
+      ? `<details class="add-credential"><summary>Add a way to sign in</summary>
+          <form method="post" action="${base}/${esc(k.id)}/credentials" class="stack cred-form">${credentialFields()}
+          <div><button type="submit">Add</button></div></form>
+          <p class="hint">To rotate, add the new one, move your system to it, then remove the old one. The client ID stays the same.</p></details>`
+      : '';
+    return card({
+      title: data(k.name),
+      tools: `<span class="status ${k.status === 'active' ? 'active' : 'withdrawn'}">${k.status === 'active' ? 'On' : 'Off'}</span>${actions}`,
+      body: `${facts([
+        ['Client ID', `<code translate="no">${esc(k.clientId)}</code>`],
+        [
+          'Permissions',
+          k.scopes
+            .map((s) => `${SCOPE_NAMES[s] ?? esc(s)} <code translate="no">${esc(s)}</code>`)
+            .join('<br>'),
+        ],
+        [
+          'Networks',
+          k.networks.length
+            ? `<code translate="no">${k.networks.map(esc).join(', ')}</code>`
+            : 'Anywhere',
+        ],
+        ['Last used', day(k.lastUsedAt)],
+      ])}
+      <table><thead><tr><th>Signs in with</th><th>Identified by</th><th>Last used</th><th>Expires</th><th></th></tr></thead>
+      <tbody>${k.credentials.map((c) => credentialLine(org.id, k, c, fresh)).join('')}</tbody></table>
+      ${add}`,
+    });
+  };
+
+  const list =
+    keys === null
+      ? `<p class="error" role="alert">${reason(view.refusal ?? 'login_unavailable')}</p>`
+      : keys.length
+        ? keys.map(keyCard).join('')
+        : '<p class="panel">No API keys yet.</p>';
+
   const form = fresh
-    ? `<form method="post" class="stack">
-        <label>Name <input name="name" required maxlength="60" placeholder="Core banking export"></label>
-        <fieldset><legend>Permissions</legend><div class="checks">${KEY_SCOPES.map(
+    ? `<form method="post" action="${base}" class="stack cred-form">
+        <label>Name <input name="name" required maxlength="60" placeholder="Core banking"></label>
+        <fieldset><legend>Permissions</legend><div class="checks">${API_SCOPES.map(
           (s) =>
-            `<label><input type="checkbox" name="scopes" value="${s}" checked> <code translate="no">${s}</code></label>`,
+            `<label><input type="checkbox" name="scopes" value="${s}"${READ_SCOPES.includes(s) || s === 'emanet:cases.write' ? ' checked' : ''}> ${SCOPE_NAMES[s] ?? s} <code translate="no">${s}</code></label>`,
         ).join('')}</div></fieldset>
-        <label>Expires <select name="expires"><option value="90">After 90 days</option><option value="365">After a year</option><option value="never">Never</option></select></label>
+        ${credentialFields()}
+        <label>Networks (optional) <textarea name="networks" rows="2" translate="no" placeholder="203.0.113.0/24"></textarea></label>
+        <p class="hint">Tokens are then given only to requests from these ranges. Leave empty to allow any address.</p>
         <div><button type="submit">Create key</button></div>
       </form>`
-    : `<p class="panel">Creating a key needs a recent second factor. <a href="/signin?second_factor=1&amp;return=${encodeURIComponent(`/o/${org.id}/keys`)}">Verify it now</a>.</p>`;
+    : `<p class="panel">Creating or changing a key needs a recent second factor. ${verify}.</p>`;
+
+  const token = view.tokenEndpoint;
+  const quick = `# 1. A token for 15 minutes (public key: sign a JWT with iss = sub = the client ID,
+#    aud = ${token}, a unique jti and exp at most 5 minutes ahead)
+curl ${token} \\
+  -d grant_type=client_credentials \\
+  -d client_assertion_type=urn:ietf:params:oauth:client-assertion-type:jwt-bearer \\
+  -d client_assertion=$SIGNED_JWT \\
+  -d resource=${view.resource}
+
+# With a secret instead:
+curl ${token} -u $CLIENT_ID:$SECRET \\
+  -d grant_type=client_credentials -d resource=${view.resource}
+
+# 2. Call the API with it
+curl ${view.resource}/api/v1/cases -H "Authorization: Bearer $ACCESS_TOKEN"`;
+
   return layout(
     'API keys',
     { ...nav, current: 'integrations' },
     `${integrationTabs(org.id, 'keys')}<h1>API keys</h1>
-     <p class="lede">A key acts for the whole organization. Keep it in your systems’ secret store; it is shown only once.</p>
-     ${error ? `<p class="error">${esc(error)}</p>` : ''}
-     ${created ? `<div class="notice"><p>Copy the key now. It won’t be shown again.</p><code class="secret" translate="no">${esc(created.key)}</code></div>` : ''}
-     ${rows}
+     <p class="lede">Your systems call the Emanet API with a token from login.2earl.com that lasts 15 minutes. A key says which system may get one, and how it proves it: a public key, a key set address, your pipeline’s or cloud’s own identity, or a secret.</p>
+     ${notice}
+     ${list}
      <h2>New key</h2>${form}
-     <p class="hint">How to use it: <a href="/docs/api">API reference</a>.</p>`,
+     <h2>Get a token</h2>
+     <figure class="code"><figcaption>curl</figcaption><pre translate="no">${esc(quick)}</pre></figure>
+     <p class="hint">Every endpoint and how to sign the token: <a href="/docs/api#auth">API reference</a>.</p>`,
   );
 }
 

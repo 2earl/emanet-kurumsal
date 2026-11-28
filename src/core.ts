@@ -426,6 +426,7 @@ export interface PartnerApi {
     actor: string,
     action:
       | 'key_created'
+      | 'key_changed'
       | 'key_revoked'
       | 'webhook_created'
       | 'webhook_deleted'

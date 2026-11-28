@@ -18,6 +18,96 @@ export const tr: Catalog = {
   ],
   monthsShort: ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'],
   messages: {
+    'A secret is shown once. Prefer a public key: a secret can leak from wherever it is kept.':
+      'Gizli anahtar bir kez gösterilir. Açık anahtarı tercih edin: gizli anahtar saklandığı her yerden sızabilir.',
+    'API reference': 'API başvurusu',
+    Add: 'Ekle',
+    'Add a way to sign in': 'Giriş yolu ekle',
+    Anywhere: 'Her yerden',
+    'Client ID': 'İstemci kimliği',
+    'Client ID: <0/>': 'İstemci kimliği: <0/>',
+    'Copy the secret now. It won’t be shown again.':
+      'Gizli anahtarı şimdi kopyalayın. Bir daha gösterilmeyecek.',
+    'Core banking': 'Ana bankacılık',
+    'Creating or changing a key needs a recent second factor. <0>Verify it now</0>.':
+      'Anahtar oluşturmak ya da değiştirmek için yakın zamanda ikinci adım doğrulaması gerekir. <0>Şimdi doğrulayın</0>.',
+    'Every endpoint and how to sign the token: <0>API reference</0>.':
+      'Tüm uç noktalar ve belirtecin nasıl imzalanacağı: <0>API başvurusu</0>.',
+    'Get a token': 'Belirteç alın',
+    'GitHub Actions': 'GitHub Actions',
+    'GitLab CI/CD': 'GitLab CI/CD',
+    'Google Cloud': 'Google Cloud',
+    'How your system proves who it is': 'Sisteminiz kim olduğunu nasıl kanıtlar',
+    'Identified by': 'Tanımlayıcı',
+    Issuer: 'Yayıncı',
+    Audience: 'Hedef kitle',
+    'Key created.': 'Anahtar oluşturuldu.',
+    'Credential added.': 'Giriş yolu eklendi.',
+    'Key set address': 'Anahtar kümesi adresi',
+    Label: 'Etiket',
+    Networks: 'Ağlar',
+    'Networks (optional)': 'Ağlar (isteğe bağlı)',
+    'Production server': 'Üretim sunucusu',
+    'Public key': 'Açık anahtar',
+    'Public key (recommended)': 'Açık anahtar (önerilen)',
+    Secret: 'Gizli anahtar',
+    'Workload identity': 'İş yükü kimliği',
+    'Read cases <0/>': 'Dosyaları okuma <0/>',
+    'Send and change cases <0/>': 'Dosya gönderme ve değiştirme <0/>',
+    'Read events <0/>': 'Olayları okuma <0/>',
+    'Read invoices <0/>': 'Faturaları okuma <0/>',
+    'Read cases': 'Dosyaları okuma',
+    'Send and change cases': 'Dosya gönderme ve değiştirme',
+    'Read events': 'Olayları okuma',
+    'Read invoices': 'Faturaları okuma',
+    'Signs in with': 'Giriş yolu',
+    'Switch off': 'Kapat',
+    Off: 'Kapalı',
+    Remove: 'Kaldır',
+    'To rotate, add the new one, move your system to it, then remove the old one. The client ID stays the same.':
+      'Değiştirmek için yenisini ekleyin, sisteminizi ona geçirin, sonra eskisini kaldırın. İstemci kimliği aynı kalır.',
+    'Tokens are then given only to requests from these ranges. Leave empty to allow any address.':
+      'Belirteç yalnızca bu aralıklardan gelen isteklere verilir. Her adrese izin vermek için boş bırakın.',
+    'Workload identity (GitHub Actions, GitLab, Google Cloud)':
+      'İş yükü kimliği (GitHub Actions, GitLab, Google Cloud)',
+    'Your pipeline or cloud workload exchanges the token its platform gives it for an Emanet token. No secret is stored anywhere.':
+      'Derleme hattınız ya da bulut iş yükünüz, platformunun verdiği belirteci bir Emanet belirteciyle takas eder. Hiçbir yerde gizli bilgi saklanmaz.',
+    'Your system signs a short token with its private key for each request (private_key_jwt). Emanet and login keep only the public key, so nothing secret can leak from us.':
+      'Sisteminiz her istek için özel anahtarıyla kısa bir belirteç imzalar (private_key_jwt). Emanet ve login yalnızca açık anahtarı saklar; bizden gizli bir şey sızamaz.',
+    'Your systems call the Emanet API with a token from login.2earl.com that lasts 15 minutes. A key says which system may get one, and how it proves it: a public key, a key set address, your pipeline’s or cloud’s own identity, or a secret.':
+      'Sistemleriniz Emanet API’sini login.2earl.com’dan alınan 15 dakikalık bir belirteçle çağırır. Anahtar, hangi sistemin belirteç alabileceğini ve bunu nasıl kanıtlayacağını belirler: açık anahtar, anahtar kümesi adresi, derleme hattınızın ya da bulutunuzun kendi kimliği veya gizli anahtar.',
+    curl: 'curl',
+    'login reads your public keys from this address, so you rotate them on your side.':
+      'login açık anahtarlarınızı bu adresten okur; anahtarları kendi tarafınızda değiştirirsiniz.',
+    'Changing API keys needs a second factor in the last 15 minutes.':
+      'API anahtarlarını değiştirmek için son 15 dakika içinde ikinci adım doğrulaması gerekir.',
+    'Changing API keys needs a second factor in the last 15 minutes. <0>Verify it now</0>.':
+      'API anahtarlarını değiştirmek için son 15 dakika içinde ikinci adım doğrulaması gerekir. <0>Şimdi doğrulayın</0>.',
+    'Only an owner or admin of this organization on login.2earl.com can manage API keys.':
+      'API anahtarlarını yalnızca bu kurumun login.2earl.com’daki sahibi veya yöneticisi yönetebilir.',
+    'login.2earl.com can’t be reached just now. Try again in a minute.':
+      'login.2earl.com’a şu anda ulaşılamıyor. Bir dakika sonra yeniden deneyin.',
+    'Fill in the fields for the way you chose.': 'Seçtiğiniz yolun alanlarını doldurun.',
+    'That isn’t a public key we can read. Paste a PEM public key, a certificate, a JWK or a JWK set.':
+      'Bu, okuyabildiğimiz bir açık anahtar değil. PEM açık anahtar, sertifika, JWK ya da JWK kümesi yapıştırın.',
+    'The key set address must be an https address.':
+      'Anahtar kümesi adresi https ile başlamalıdır.',
+    'The issuer must be an https address that publishes OpenID keys.':
+      'Yayıncı, OpenID anahtarlarını yayımlayan bir https adresi olmalıdır.',
+    'Give the subject exactly as your platform puts it in its tokens.':
+      'Konuyu platformunuzun belirteçlerinde yazdığı biçimde aynen girin.',
+    'The audience must be up to 200 characters.': 'Hedef kitle en fazla 200 karakter olabilir.',
+    'The expiry date must be in the future.': 'Son kullanma tarihi ileride olmalıdır.',
+    'Write networks as CIDR ranges, like 203.0.113.0/24.':
+      'Ağları CIDR aralığı olarak yazın, örneğin 203.0.113.0/24.',
+    'This organization has as many keys as login allows. Delete one first.':
+      'Bu kurumun login’in izin verdiği kadar anahtarı var. Önce birini silin.',
+    'A key holds at most two secrets. Remove the older one first.':
+      'Bir anahtarda en fazla iki gizli anahtar olabilir. Önce eskisini kaldırın.',
+    'A key needs at least one way to sign in. Add the new one before removing the last.':
+      'Anahtarın en az bir giriş yolu olmalıdır. Sonuncuyu kaldırmadan önce yenisini ekleyin.',
+    'That key no longer exists.': 'Bu anahtar artık yok.',
+    'login.2earl.com refused the change ({0}).': 'login.2earl.com değişikliği reddetti ({0}).',
     'Adding a webhook or making a new secret needs a recent second factor. <0>Verify it now</0>.':
       'Webhook eklemek ya da yeni gizli anahtar oluşturmak için yakın zamanda ikinci adım doğrulaması gerekir. <0>Şimdi doğrulayın</0>.',
     'Keep it where your receiver can read it, like a password. Then send a test to check that your receiver accepts the signature.':

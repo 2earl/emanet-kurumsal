@@ -39,7 +39,7 @@ const ENDPOINTS: Endpoint[] = [
     id: 'upsert-case',
     method: 'POST',
     path: '/cases',
-    scope: 'cases:write',
+    scope: 'emanet:cases.write',
     title: { en: 'Add or update a case', tr: 'Dosya ekle veya güncelle' },
     text: {
       en: 'Adds a case, or updates your case with the same <code>external_ref</code>. Sending a case again also confirms that its seizure order still stands, which moves <code>expires_at</code> forward. If you leave <code>vin</code> out, or the plate is recorded on another vehicle, the case starts as <code>pending_identity</code> and agents don’t see it until Emanet has settled which vehicle it is.',
@@ -158,7 +158,7 @@ const ENDPOINTS: Endpoint[] = [
     id: 'list-cases',
     method: 'GET',
     path: '/cases',
-    scope: 'cases:read',
+    scope: 'emanet:cases.read',
     title: { en: 'List cases', tr: 'Dosyaları listele' },
     text: {
       en: 'Your cases, oldest change first, in pages. Pass <code>next_cursor</code> back as <code>cursor</code> until it is <code>null</code>.',
@@ -209,7 +209,7 @@ const ENDPOINTS: Endpoint[] = [
     id: 'get-case',
     method: 'GET',
     path: '/cases/{id}',
-    scope: 'cases:read',
+    scope: 'emanet:cases.read',
     title: { en: 'Get a case', tr: 'Dosyayı getir' },
     text: { en: 'One case by its ID.', tr: 'Kimliğiyle tek bir dosya.' },
     params: [
@@ -228,7 +228,7 @@ const ENDPOINTS: Endpoint[] = [
     id: 'case-timeline',
     method: 'GET',
     path: '/cases/{id}/timeline',
-    scope: 'cases:read',
+    scope: 'emanet:cases.read',
     title: { en: 'Get a case’s timeline', tr: 'Dosyanın zaman çizelgesi' },
     text: {
       en: 'What happened to the case and when, oldest first: <code>created</code>, <code>updated</code>, <code>identity_accepted</code>, <code>identity_rejected</code>, <code>withdrawn</code>, <code>expired</code>, <code>delivered</code>. States and times only; never who the agent was.',
@@ -253,7 +253,7 @@ const ENDPOINTS: Endpoint[] = [
     id: 'confirm-cases',
     method: 'POST',
     path: '/cases/confirm',
-    scope: 'cases:write',
+    scope: 'emanet:cases.write',
     title: { en: 'Confirm cases', tr: 'Dosyaları onayla' },
     text: {
       en: 'Confirms that the seizure orders of these cases still stand, and moves their <code>expires_at</code> forward by your organization’s confirmation interval. IDs that aren’t yours or aren’t open are skipped, so <code>confirmed</code> can be less than you sent.',
@@ -276,7 +276,7 @@ const ENDPOINTS: Endpoint[] = [
     id: 'withdraw-case',
     method: 'POST',
     path: '/cases/{id}/withdraw',
-    scope: 'cases:write',
+    scope: 'emanet:cases.write',
     title: { en: 'Withdraw a case', tr: 'Dosyayı geri çek' },
     text: {
       en: 'Stops the search at once: the debt was paid, or the order was lifted. Call it as soon as you know; looking for a vehicle whose order has been lifted is unlawful. No fee is owed for a withdrawn case.',
@@ -311,7 +311,7 @@ const ENDPOINTS: Endpoint[] = [
     id: 'get-schema',
     method: 'GET',
     path: '/schema',
-    scope: 'cases:read',
+    scope: 'emanet:cases.read',
     title: { en: 'Get your custom fields', tr: 'Özel alanlarınızı getir' },
     text: {
       en: 'The extra fields Emanet has defined for your organization, per entity. A field’s <code>key</code> is what you send in <code>attributes</code> (case), <code>vehicle_attributes</code> (vehicle) or a place’s <code>attributes</code>. A key that isn’t in the schema is refused with <code>unknown_field</code>.',
@@ -345,7 +345,7 @@ const ENDPOINTS: Endpoint[] = [
     id: 'list-events',
     method: 'GET',
     path: '/events',
-    scope: 'events:read',
+    scope: 'emanet:events.read',
     title: { en: 'List events', tr: 'Olayları listele' },
     text: {
       en: 'Events for your organization, oldest first. Store the <code>next_cursor</code> you get and send it as <code>cursor</code> next time, so you receive only what is new. When nothing is new, <code>events</code> is empty and <code>next_cursor</code> is the one you sent.',
@@ -378,7 +378,7 @@ const ENDPOINTS: Endpoint[] = [
     id: 'list-invoices',
     method: 'GET',
     path: '/invoices',
-    scope: 'invoices:read',
+    scope: 'emanet:invoices.read',
     title: { en: 'List invoices', tr: 'Faturaları listele' },
     text: {
       en: 'Your invoices, newest first (at most 500).',
@@ -403,7 +403,7 @@ const ENDPOINTS: Endpoint[] = [
     id: 'get-invoice',
     method: 'GET',
     path: '/invoices/{id}',
-    scope: 'invoices:read',
+    scope: 'emanet:invoices.read',
     title: { en: 'Get an invoice', tr: 'Faturayı getir' },
     text: {
       en: 'An invoice with one line per delivered case.',
@@ -496,8 +496,8 @@ function endpoint(e: Endpoint, base: string, l: Loc): string {
   const url = `${base}${e.path.replace('{id}', CASE_VIEW_EXAMPLE.id)}${e.id === 'list-cases' ? '?status=active&limit=50' : ''}`;
   const curl =
     e.method === 'GET'
-      ? `curl "${url}" \\\n  -H "Authorization: Bearer $EMANET_API_KEY"`
-      : `curl -X POST "${url}" \\\n  -H "Authorization: Bearer $EMANET_API_KEY" \\\n  -H "Content-Type: application/json" \\\n  -d '${(e.request ?? '{}').replace(/\n\s*/g, ' ')}'`;
+      ? `curl "${url}" \\\n  -H "Authorization: Bearer $ACCESS_TOKEN"`
+      : `curl -X POST "${url}" \\\n  -H "Authorization: Bearer $ACCESS_TOKEN" \\\n  -H "Content-Type: application/json" \\\n  -d '${(e.request ?? '{}').replace(/\n\s*/g, ' ')}'`;
   return `<section class="endpoint" id="${e.id}">
     <h3>${esc(e.title[l])}</h3>
     <p class="route"><span class="method ${e.method.toLowerCase()}">${e.method}</span><code>/api/v1${esc(e.path)}</code><span class="scope">${icon('key')}${e.scope}</span></p>
@@ -510,10 +510,11 @@ function endpoint(e: Endpoint, base: string, l: Loc): string {
   </section>`;
 }
 
-export function apiDocs(origin: string): string {
+export function apiDocs(origin: string, loginOrigin: string): string {
   const l: Loc = currentLocale() === 'tr' ? 'tr' : 'en';
   const T = (en: string, tr: string) => (l === 'tr' ? tr : en);
   const base = `${origin}/api/v1`;
+  const tokenUrl = `${loginOrigin}/oauth/token`;
   const toc: [string, string][] = [
     ['overview', T('Overview', 'Genel bakış')],
     ['quickstart', T('Quick start', 'Hızlı başlangıç')],
@@ -539,7 +540,7 @@ export function apiDocs(origin: string): string {
   ).join('');
   const quick = `# 1. ${T('Add a vehicle', 'Araç ekleyin')}
 curl -X POST "${base}/cases" \\
-  -H "Authorization: Bearer $EMANET_API_KEY" \\
+  -H "Authorization: Bearer $ACCESS_TOKEN" \\
   -H "Content-Type: application/json" \\
   -d '{
     "external_ref": "K-2026-0001",
@@ -555,11 +556,11 @@ curl -X POST "${base}/cases" \\
   }'
 
 # 2. ${T('Follow what happens', 'Olanları izleyin')}
-curl "${base}/events" -H "Authorization: Bearer $EMANET_API_KEY"
+curl "${base}/events" -H "Authorization: Bearer $ACCESS_TOKEN"
 
 # 3. ${T('Confirm before it expires', 'Süresi dolmadan onaylayın')}
 curl -X POST "${base}/cases/confirm" \\
-  -H "Authorization: Bearer $EMANET_API_KEY" \\
+  -H "Authorization: Bearer $ACCESS_TOKEN" \\
   -H "Content-Type: application/json" \\
   -d '{ "case_ids": ["<id>"] }'`;
 
@@ -584,7 +585,7 @@ curl -X POST "${base}/cases/confirm" \\
     <div class="facts-grid">
       <div><span>${T('Base URL', 'Temel adres')}</span><code>${esc(base)}</code></div>
       <div><span>${T('Format', 'Biçim')}</span><strong>JSON · UTF-8 · HTTPS</strong></div>
-      <div><span>${T('Authentication', 'Kimlik doğrulama')}</span><strong>${T('Bearer API key', 'Bearer API anahtarı')}</strong></div>
+      <div><span>${T('Authentication', 'Kimlik doğrulama')}</span><strong>${T('OAuth 2.0 token from login.2earl.com', 'login.2earl.com’dan OAuth 2.0 belirteci')}</strong></div>
       <div><span>${T('Rate limit', 'İstek sınırı')}</span><strong>${T('300 requests a minute per key', 'Anahtar başına dakikada 300 istek')}</strong></div>
     </div>
     <p>${T('There are three ways to work with Emanet, and they can be mixed: the pages of Emanet Kurumsal, CSV upload, and this API. The API does what the pages do for cases: add, update, confirm, withdraw, and read. Everything you send is visible on the pages and the other way round.', 'Emanet ile çalışmanın üç yolu vardır ve birlikte kullanılabilir: Emanet Kurumsal sayfaları, CSV yükleme ve bu API. API, dosyalar için sayfaların yaptığını yapar: ekleme, güncelleme, onaylama, geri çekme ve okuma. Gönderdiğiniz her şey sayfalarda görünür; sayfalarda yaptığınız her şey API’de görünür.')}</p>
@@ -594,7 +595,7 @@ curl -X POST "${base}/cases/confirm" \\
   <section id="quickstart">
     <h2>${T('Quick start', 'Hızlı başlangıç')}</h2>
     <ol>
-      <li>${T('In Emanet Kurumsal, an owner or admin opens <strong>Integrations → API keys</strong> and creates a key with the permissions the integration needs. The key is shown once; store it as a secret.', 'Emanet Kurumsal’da sahip veya yönetici <strong>Entegrasyonlar → API anahtarları</strong> sayfasını açar ve entegrasyonun gerektirdiği izinlerle bir anahtar oluşturur. Anahtar bir kez gösterilir; gizli bilgi olarak saklayın.')}</li>
+      <li>${T('In Emanet Kurumsal, an owner or admin opens <strong>Integrations → API keys</strong> and creates a key with the permissions the integration needs, choosing how your system proves who it is (a public key is best). Then your system gets a 15-minute token from login.2earl.com (<a href="#auth">Authentication</a>).', 'Emanet Kurumsal’da sahip veya yönetici <strong>Entegrasyonlar → API anahtarları</strong> sayfasını açar, entegrasyonun gerektirdiği izinlerle bir anahtar oluşturur ve sisteminizin kendini nasıl kanıtlayacağını seçer (en iyisi açık anahtardır). Ardından sisteminiz login.2earl.com’dan 15 dakikalık bir belirteç alır (<a href="#auth">Kimlik doğrulama</a>).')}</li>
       <li>${T('Add a vehicle, then poll <code>/events</code> or register a webhook to hear when it is delivered.', 'Bir araç ekleyin; ardından teslim edildiğini öğrenmek için <code>/events</code> uç noktasını yoklayın ya da bir webhook tanımlayın.')}</li>
       <li>${T('Confirm your open cases before they expire, on a schedule (daily is enough).', 'Açık dosyalarınızı süreleri dolmadan, zamanlanmış olarak onaylayın (günde bir kez yeterlidir).')}</li>
     </ol>
@@ -603,19 +604,58 @@ curl -X POST "${base}/cases/confirm" \\
 
   <section id="auth">
     <h2>${T('Authentication', 'Kimlik doğrulama')}</h2>
-    <p>${T('Send the key as a Bearer token on every request:', 'Anahtarı her istekte Bearer belirteci olarak gönderin:')}</p>
-    ${pre('Authorization: Bearer emk_AbCdEfGh_…')}
-    <p>${T('A key belongs to one organization and acts only for it. Each key carries the permissions chosen when it was created:', 'Anahtar tek bir kuruma aittir ve yalnızca onun adına işlem yapar. Her anahtar, oluşturulurken seçilen izinleri taşır:')}</p>
+    <p>${T('Your system gets an access token from login.2earl.com (OAuth 2.0 client credentials) and sends it on every request as <code>Authorization: Bearer …</code>. A token lasts 15 minutes; get a new one when it runs out. Ask for it with <code>resource</code> set to this site:', 'Sisteminiz login.2earl.com’dan bir erişim belirteci alır (OAuth 2.0 client credentials) ve her istekte <code>Authorization: Bearer …</code> olarak gönderir. Belirteç 15 dakika geçerlidir; süresi dolunca yenisini alın. İsterken <code>resource</code> değeri bu sitenin adresi olmalıdır:')}</p>
+    ${pre(`POST ${tokenUrl}\nresource=${origin}`)}
+    <p>${T('A key belongs to one organization and acts only for it. It proves who it is in one of four ways, chosen on the API keys page; a key can hold several at once, which is how you rotate without a pause.', 'Anahtar tek bir kuruma aittir ve yalnızca onun adına işlem yapar. Kim olduğunu API anahtarları sayfasında seçilen dört yoldan biriyle kanıtlar; bir anahtar aynı anda birden fazlasını taşıyabilir, kesintisiz değiştirme bu şekilde yapılır.')}</p>
+    <h3>${T('Public key (recommended)', 'Açık anahtar (önerilen)')}</h3>
+    <p>${T('Sign a short JWT with your private key (RFC 7523, <code>private_key_jwt</code>): <code>iss</code> and <code>sub</code> the client ID, <code>aud</code> the token address, a unique <code>jti</code>, <code>exp</code> at most 5 minutes ahead. Emanet and login keep only the public key. A key set address works the same way, with login reading your keys from your https address.', 'Özel anahtarınızla kısa bir JWT imzalayın (RFC 7523, <code>private_key_jwt</code>): <code>iss</code> ve <code>sub</code> istemci kimliği, <code>aud</code> belirteç adresi, tekil bir <code>jti</code>, en fazla 5 dakika sonrası için <code>exp</code>. Emanet ve login yalnızca açık anahtarı saklar. Anahtar kümesi adresi de aynı şekilde çalışır; login anahtarlarınızı https adresinizden okur.')}</p>
+    ${pre(
+      `// Node.js (jose)
+import { SignJWT, importPKCS8 } from 'jose';
+const key = await importPKCS8(process.env.EMANET_PRIVATE_KEY, 'ES256');
+const assertion = await new SignJWT({})
+  .setProtectedHeader({ alg: 'ES256' })
+  .setIssuer(CLIENT_ID).setSubject(CLIENT_ID)
+  .setAudience('${tokenUrl}')
+  .setJti(crypto.randomUUID()).setIssuedAt().setExpirationTime('2m')
+  .sign(key);
+const res = await fetch('${tokenUrl}', {
+  method: 'POST',
+  body: new URLSearchParams({
+    grant_type: 'client_credentials',
+    client_assertion_type: 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer',
+    client_assertion: assertion,
+    resource: '${origin}',
+  }),
+});
+const { access_token } = await res.json();`,
+      'Node.js',
+    )}
+    <h3>${T('Workload identity: no secret anywhere', 'İş yükü kimliği: hiçbir yerde gizli bilgi yok')}</h3>
+    <p>${T('GitHub Actions, GitLab CI or Google Cloud gives your job its own OIDC token. Exchange it for an Emanet token (RFC 8693). The key names the issuer, the subject and the audience it accepts.', 'GitHub Actions, GitLab CI ya da Google Cloud işinize kendi OIDC belirtecini verir. Onu bir Emanet belirteciyle takas edin (RFC 8693). Anahtar, kabul ettiği yayıncıyı, konuyu ve hedef kitleyi belirtir.')}</p>
+    ${pre(
+      `curl ${tokenUrl} \\
+  -d grant_type=urn:ietf:params:oauth:grant-type:token-exchange \\
+  -d subject_token_type=urn:ietf:params:oauth:token-type:jwt \\
+  -d subject_token=$OIDC_TOKEN \\
+  -d client_id=$CLIENT_ID \\
+  -d resource=${origin}`,
+      'curl',
+    )}
+    <h3>${T('Secret', 'Gizli anahtar')}</h3>
+    <p>${T('The simplest, and the easiest to leak: use it where nothing else works. A key holds at most two secrets, so you can move to a new one before removing the old.', 'En basiti ve en kolay sızanı: başka yolun olmadığı yerde kullanın. Bir anahtarda en fazla iki gizli anahtar olabilir; eskisini kaldırmadan önce yenisine geçebilirsiniz.')}</p>
+    ${pre(`curl ${tokenUrl} -u $CLIENT_ID:$SECRET \\\n  -d grant_type=client_credentials -d resource=${origin}`, 'curl')}
+    <h3>${T('Permissions', 'İzinler')}</h3>
     <table><thead><tr><th>${T('Permission', 'İzin')}</th><th>${T('Allows', 'Ne sağlar')}</th></tr></thead><tbody>
-      <tr><td><code>cases:read</code></td><td>${T('Read cases, timelines and your custom fields.', 'Dosyaları, zaman çizelgelerini ve özel alanlarınızı okuma.')}</td></tr>
-      <tr><td><code>cases:write</code></td><td>${T('Add, update, confirm and withdraw cases.', 'Dosya ekleme, güncelleme, onaylama ve geri çekme.')}</td></tr>
-      <tr><td><code>events:read</code></td><td>${T('Read events.', 'Olayları okuma.')}</td></tr>
-      <tr><td><code>invoices:read</code></td><td>${T('Read invoices.', 'Faturaları okuma.')}</td></tr>
+      <tr><td><code>emanet:cases.read</code></td><td>${T('Read cases, timelines and your custom fields.', 'Dosyaları, zaman çizelgelerini ve özel alanlarınızı okuma.')}</td></tr>
+      <tr><td><code>emanet:cases.write</code></td><td>${T('Add, update, confirm and withdraw cases.', 'Dosya ekleme, güncelleme, onaylama ve geri çekme.')}</td></tr>
+      <tr><td><code>emanet:events.read</code></td><td>${T('Read events.', 'Olayları okuma.')}</td></tr>
+      <tr><td><code>emanet:invoices.read</code></td><td>${T('Read invoices.', 'Faturaları okuma.')}</td></tr>
     </tbody></table>
     <ul>
-      <li>${T('Use one key per integration and give it only what it needs. A key can have an expiry date and can be revoked at once; creating and revoking keys is recorded in the audit log.', 'Her entegrasyon için ayrı anahtar kullanın ve yalnızca gereken izinleri verin. Anahtarın son kullanma tarihi olabilir ve anahtar hemen iptal edilebilir; anahtar oluşturma ve iptal işlemleri denetim kaydına işlenir.')}</li>
+      <li>${T('Use one key per integration and give it only what it needs. A key can be limited to your networks (CIDR), switched off or deleted at once; switching it off ends its tokens. Every change is recorded in your organization’s activity on login and in Emanet’s audit log.', 'Her entegrasyon için ayrı anahtar kullanın ve yalnızca gereken izinleri verin. Anahtar ağlarınızla (CIDR) sınırlandırılabilir, hemen kapatılabilir veya silinebilir; kapatılınca belirteçleri de geçersiz olur. Her değişiklik login’deki kurum etkinliğinize ve Emanet’in denetim kaydına işlenir.')}</li>
       <li>${T('Keys work only while your organization is an active partner. A suspended organization gets <code>403 partner_not_active</code>.', 'Anahtarlar yalnızca kurumunuz etkin olduğu sürece çalışır. Askıya alınan kurum <code>403 partner_not_active</code> alır.')}</li>
-      <li>${T('Never put a key in a browser, a mobile app or a URL. Call the API from your servers.', 'Anahtarı tarayıcıya, mobil uygulamaya veya adrese koymayın. API’yi sunucularınızdan çağırın.')}</li>
+      <li>${T('Never put a token, a private key or a secret in a browser, a mobile app or a URL. Call the API from your servers.', 'Belirteci, özel anahtarı veya gizli anahtarı hiçbir zaman tarayıcıya, mobil uygulamaya veya adrese koymayın. API’yi sunucularınızdan çağırın.')}</li>
     </ul>
   </section>
 

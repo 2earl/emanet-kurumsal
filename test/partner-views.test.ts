@@ -202,26 +202,13 @@ describe('what a partner sees', () => {
 
   it('serves invoices and timelines over the API with their scopes', async () => {
     const owner = await signIn('owner-1!aal2');
-    const created = await post('/o/org-1/keys', owner, {
-      name: 'erp',
-      scopes: 'cases:read',
-      expires: '90',
-    });
-    const key = /emk_[A-Za-z0-9_-]+/.exec(await created.text())?.[0] ?? '';
-    expect(key).not.toBe('');
-    const auth = { Authorization: `Bearer ${key}` };
+    const auth = { Authorization: 'Bearer sa|sa_test0000000002|org-1|emanet:cases.read' };
     expect((await request('/api/v1/invoices', { headers: auth })).status).toBe(403);
     const id = await savedCase(owner);
     const timeline = await request(`/api/v1/cases/${id}/timeline`, { headers: auth });
     expect(await timeline.json()).toEqual([expect.objectContaining({ event: 'created' })]);
-    const both = await post('/o/org-1/keys', owner, {
-      name: 'fin',
-      scopes: ['invoices:read'],
-      expires: '90',
-    });
-    const finance = /emk_[A-Za-z0-9_-]+/.exec(await both.text())?.[0] ?? '';
     const invoices = await request('/api/v1/invoices', {
-      headers: { Authorization: `Bearer ${finance}` },
+      headers: { Authorization: 'Bearer sa|sa_test0000000003|org-1|emanet:invoices.read' },
     });
     expect(await invoices.json()).toEqual([expect.objectContaining({ id: 'inv-1' })]);
   });

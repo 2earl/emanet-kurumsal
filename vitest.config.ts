@@ -76,6 +76,79 @@ export class Authorization extends WorkerEntrypoint {
   async testEnrol(orgId, status) { enrolment.set(orgId, status); }
 }
 const enrolment = new Map();
+// login's ServiceAccounts (phase 14) for the API keys page: in memory, login's refusals.
+const accounts = new Map();
+const rid = (p) => p + crypto.randomUUID().replace(/-/g, '').slice(0, 16);
+const SA_SCOPES = ['emanet:cases.read', 'emanet:cases.write', 'emanet:events.read', 'emanet:invoices.read'];
+const view = (a) => ({ ...a, credentials: a.credentials.map((c) => ({ ...c })) });
+function credentialOf(input) {
+  const c = { id: rid('sac_'), kind: input.kind, label: input.label || input.kind, secretHint: null, kid: null,
+    thumbprint: null, jwksUri: null, issuer: null, subject: null, audience: null, expiresAt: null,
+    createdAt: Math.floor(Date.now() / 1000), lastUsedAt: null };
+  if (input.kind === 'secret') {
+    const secret = '2earl_sa_' + crypto.randomUUID().replace(/-/g, '');
+    return { c: { ...c, secretHint: secret.slice(-4) }, secret };
+  }
+  if (input.kind === 'public_key') return input.key?.includes('PUBLIC KEY') ? { c: { ...c, kid: 'k1' }, secret: null } : null;
+  if (input.kind === 'jwks_uri') return input.uri?.startsWith('https://') ? { c: { ...c, jwksUri: input.uri }, secret: null } : null;
+  if (input.kind === 'federated') return input.issuer?.startsWith('https://') && input.subject
+    ? { c: { ...c, issuer: input.issuer, subject: input.subject, audience: input.audience || 'https://login.2earl.com' }, secret: null } : null;
+  return null;
+}
+export class ServiceAccounts extends WorkerEntrypoint {
+  may(orgId, actor, change) {
+    if (this.ctx.props?.service !== 'emanet') throw new Error('bind with props.service');
+    const role = members(actor.userId).find(([o]) => o === orgId)?.[2];
+    if (role !== 'owner' && role !== 'admin') return 'not_admin';
+    if (change && (actor.aal2At === null || Date.now() / 1000 - actor.aal2At > 900)) return 'second_factor_required';
+    return null;
+  }
+  mine(orgId, id) { const a = accounts.get(id); return a && a.orgId === orgId ? a : null; }
+  async list({ orgId, actor }) {
+    const r = this.may(orgId, actor, false); if (r) return { ok: false, reason: r };
+    return { ok: true, accounts: [...accounts.values()].filter((a) => a.orgId === orgId).map(view), scopes: SA_SCOPES };
+  }
+  async create({ orgId, actor, name, scopes, credential, networks }) {
+    const r = this.may(orgId, actor, true); if (r) return { ok: false, reason: r };
+    if (!name) return { ok: false, reason: 'invalid_name' };
+    if (!scopes.length || !scopes.every((s) => SA_SCOPES.includes(s))) return { ok: false, reason: 'invalid_scopes' };
+    if (!(networks ?? []).every((n) => n.includes('/'))) return { ok: false, reason: 'invalid_networks' };
+    const made = credentialOf(credential); if (!made) return { ok: false, reason: 'invalid_keys' };
+    const id = rid('sa_');
+    const a = { id, orgId, name, status: 'active', clientId: id, resource: 'https://kurumsal.emanet.dev',
+      scopes: [...scopes].sort(), networks: networks ?? [], createdAt: Math.floor(Date.now() / 1000), lastUsedAt: null, credentials: [made.c] };
+    accounts.set(id, a);
+    return { ok: true, account: view(a), secret: made.secret };
+  }
+  async addCredential({ orgId, actor, accountId, credential }) {
+    const r = this.may(orgId, actor, true); if (r) return { ok: false, reason: r };
+    const a = this.mine(orgId, accountId); if (!a) return { ok: false, reason: 'not_found' };
+    const made = credentialOf(credential); if (!made) return { ok: false, reason: 'invalid_keys' };
+    if (credential.kind === 'secret' && a.credentials.filter((c) => c.kind === 'secret').length >= 2) return { ok: false, reason: 'too_many_secrets' };
+    a.credentials.push(made.c);
+    return { ok: true, account: view(a), secret: made.secret };
+  }
+  async removeCredential({ orgId, actor, accountId, credentialId }) {
+    const r = this.may(orgId, actor, true); if (r) return { ok: false, reason: r };
+    const a = this.mine(orgId, accountId);
+    if (!a || !a.credentials.some((c) => c.id === credentialId)) return { ok: false, reason: 'not_found' };
+    if (a.credentials.length === 1) return { ok: false, reason: 'last_credential' };
+    a.credentials = a.credentials.filter((c) => c.id !== credentialId);
+    return { ok: true };
+  }
+  async update({ orgId, actor, accountId, ...change }) {
+    const r = this.may(orgId, actor, true); if (r) return { ok: false, reason: r };
+    const a = this.mine(orgId, accountId); if (!a) return { ok: false, reason: 'not_found' };
+    Object.assign(a, change);
+    return { ok: true, account: view(a) };
+  }
+  async remove({ orgId, actor, accountId }) {
+    const r = this.may(orgId, actor, true); if (r) return { ok: false, reason: r };
+    if (!this.mine(orgId, accountId)) return { ok: false, reason: 'not_found' };
+    accounts.delete(accountId);
+    return { ok: true };
+  }
+}
 export default class extends WorkerEntrypoint {
   async fetch(request) {
     const url = new URL(request.url);
@@ -95,6 +168,13 @@ export default class extends WorkerEntrypoint {
     return Response.json({ access_token: 'token-' + uid, token_type: 'Bearer' });
   }
   async validateToken(resource, token) {
+    // A service account's token: "sa|<account>|<org>|<scope+scope>"; "sa|down…" plays login down.
+    if (token.startsWith('sa|down')) throw new Error('login unavailable');
+    if (token.startsWith('sa|')) {
+      const [, uid, org, scopes] = token.split('|');
+      return { audience: resource, scope: (scopes ?? '').split('+'), userId: uid,
+        props: { uid, kind: 'service_account', org } };
+    }
     if (!token.startsWith('token-')) return null;
     const uid = token.slice(6);
     return { audience: resource, scope: ['emanet:partner'],

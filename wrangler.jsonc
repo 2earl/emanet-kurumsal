@@ -59,6 +59,14 @@
       "entrypoint": "Authorization",
       "props": { "service": "emanet" },
     },
+    // API keys are login service accounts for this site (src/keys.ts, login DESIGN §4.33): login
+    // checks the person is an owner or admin with a recent second factor before any change.
+    {
+      "binding": "SA",
+      "service": "login",
+      "entrypoint": "ServiceAccounts",
+      "props": { "service": "emanet" },
+    },
     // Emanet's data and rules: this app may only do what a creditor may (emanet-core).
     { "binding": "CORE", "service": "emanet-core", "entrypoint": "PartnerApi" },
   ],
