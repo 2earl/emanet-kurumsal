@@ -79,6 +79,8 @@ import {
   deleteWebhook,
   enableWebhook,
   listWebhooks,
+  rollSecret,
+  sendTest,
   recentDeliveries,
 } from './webhooks';
 
@@ -1183,7 +1185,42 @@ export function createApp(now: () => number) {
       listWebhooks(c.env, org(c).orgId),
       recentDeliveries(c.env, org(c).orgId),
     ]);
-    return c.html(pages.webhooksPage(nav(c), hooks, deliveries, null, null, fresh(c)));
+    return c.html(
+      pages.webhooksPage(nav(c), hooks, deliveries, null, null, fresh(c), c.get('now')),
+    );
+  });
+
+  const showWebhooks = async (
+    c: AppContext,
+    outcome: Parameters<typeof pages.webhooksPage>[3],
+    status: 200 | 404 = 200,
+  ) => {
+    const [hooks, deliveries] = await Promise.all([
+      listWebhooks(c.env, org(c).orgId),
+      recentDeliveries(c.env, org(c).orgId),
+    ]);
+    return c.html(
+      pages.webhooksPage(nav(c), hooks, deliveries, outcome, null, fresh(c), c.get('now')),
+      status,
+    );
+  };
+
+  /** A new signing secret, shown once; the old one keeps signing for a day. */
+  app.post('/o/:org/webhooks/:id/secret', async (c) => {
+    if (!integrations(c)) return forbidden(c);
+    if (!fresh(c)) return c.redirect(`/o/${org(c).orgId}/webhooks`, 303);
+    const secret = await rollSecret(c.env, org(c).orgId, c.req.param('id'), c.get('now'));
+    if (!secret) return showWebhooks(c, null, 404);
+    await recordIntegration(c, 'webhook_secret_rolled', c.req.param('id'));
+    return showWebhooks(c, { secret, rolled: true });
+  });
+
+  /** One signed `webhook.test` event, sent now, to check the address and the signature check. */
+  app.post('/o/:org/webhooks/:id/test', async (c) => {
+    if (!integrations(c)) return forbidden(c);
+    const result = await sendTest(c.env, org(c).orgId, c.req.param('id'), c.get('now'));
+    if (!result) return showWebhooks(c, null, 404);
+    return showWebhooks(c, { test: result });
   });
 
   app.post('/o/:org/webhooks', async (c) => {
@@ -1208,7 +1245,15 @@ export function createApp(now: () => number) {
       recentDeliveries(c.env, org(c).orgId),
     ]);
     return c.html(
-      pages.webhooksPage(nav(c), hooks, deliveries, created, error, true),
+      pages.webhooksPage(
+        nav(c),
+        hooks,
+        deliveries,
+        created ? { secret: created.secret } : null,
+        error,
+        true,
+        c.get('now'),
+      ),
       error ? 422 : 200,
     );
   });

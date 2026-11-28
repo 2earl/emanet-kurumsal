@@ -6,7 +6,7 @@
  * `test/openapi.test.ts` fails when a route in src/api.ts is missing here, or the other way round.
  */
 
-export const API_VERSION = '1.3.0';
+export const API_VERSION = '1.4.0';
 
 type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
 type Schema = { [key: string]: Json };
@@ -742,7 +742,7 @@ export function openapi(origin: string): Schema {
                 required: true,
                 schema: { type: 'string' },
                 description:
-                  '`t=<unix time>,v1=<hex>`: HMAC-SHA256 of `<t>.<raw body>` with the webhook’s secret.',
+                  '`t=<unix time>,v1=<hex>`: HMAC-SHA256 of `<t>.<raw body>` with the webhook’s secret. For 24 hours after a new secret is made there are two `v1` values (new secret first, then the previous one): accept the request if any matches.',
                 example:
                   't=1796150000,v1=5257a869e7ecebeda32affa62cdca3fa51cad7e77a0e56ff536d0ce8e108d8bd',
               },

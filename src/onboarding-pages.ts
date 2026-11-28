@@ -1,3 +1,5 @@
+import { picker } from './picker';
+import { MAX_DOCUMENT_BYTES } from './onboarding';
 import {
   DOCUMENT_KINDS,
   REQUIRED_DOCUMENTS,
@@ -244,8 +246,17 @@ export function documentsStep(nav: Nav, o: Onboarding, message: string | null): 
        <label>Kind <select name="kind" required>${DOCUMENT_KINDS.map(
          (k) => `<option value="${k}">${DOCUMENT_LABEL[k]}</option>`,
        ).join('')}</select></label>
-       <label>File <input type="file" name="file" required accept="application/pdf,image/jpeg,image/png"></label>
-       <div><button type="submit">Upload</button></div>
+       ${picker({
+         kind: 'document',
+         id: 'pick-document',
+         name: 'file',
+         label: 'File',
+         button: 'Choose the file',
+         accept: 'application/pdf,image/jpeg,image/png',
+         maxBytes: MAX_DOCUMENT_BYTES,
+         hint: 'A PDF, or a photo or scan as JPEG or PNG; at most 10 MB.',
+       })}
+       <div><button type="submit" data-picker-submit>Upload</button></div>
      </form>`
          : ''
      }

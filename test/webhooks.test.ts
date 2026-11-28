@@ -7,7 +7,9 @@ import {
   enqueueEvents,
   guardWebhooks,
   listWebhooks,
+  rollSecret,
   sendDue,
+  sendTest,
 } from '../src/webhooks';
 import { coreHooks } from './helpers';
 
@@ -287,5 +289,96 @@ describe('guard', () => {
     expect((await listWebhooks(env, 'org-3')).find((h) => h.id === inactive.id)).toMatchObject({
       disabled_reason: 'partner_inactive',
     });
+  });
+});
+
+describe('signing secrets', () => {
+  const capture = () => {
+    const calls: { headers: Headers; body: string }[] = [];
+    const fetcher = ((_url: string, init: RequestInit) => {
+      calls.push({ headers: new Headers(init.headers), body: init.body as string });
+      return Promise.resolve(new Response(null, { status: 204 }));
+    }) as unknown as typeof fetch;
+    return { calls, fetcher };
+  };
+  const signatures = (header: string | null) => {
+    const parts = (header ?? '').split(',').map((p) => p.split('='));
+    return {
+      t: parts.find(([k]) => k === 't')?.[1] ?? '',
+      v1: parts.filter(([k]) => k === 'v1').map(([, v]) => v ?? ''),
+    };
+  };
+
+  it('replaces a secret without missing events: both sign for a day', async () => {
+    const at = now();
+    const { id, secret: first } = await createWebhook(
+      env,
+      {
+        orgId: 'org-1',
+        url: 'https://bank.example/hook',
+        events: ['case.delivered'],
+        uid: 'owner-1',
+      },
+      at,
+    );
+    expect((await listWebhooks(env, 'org-1'))[0]).toMatchObject({
+      secret_hint: first.slice(-4),
+      previous_until: null,
+    });
+    const second = await rollSecret(env, 'org-1', id, at + 60);
+    expect(second).toMatch(/^whsec_/);
+    expect(second).not.toBe(first);
+    expect(await rollSecret(env, 'org-2', id, at + 60)).toBeNull();
+    expect((await listWebhooks(env, 'org-1'))[0]).toMatchObject({
+      secret_hint: second?.slice(-4),
+      previous_until: at + 60 + 24 * 3600,
+    });
+
+    await coreHooks().testAddEvent('org-1', 'case.delivered', { case_id: 'c-2' });
+    await enqueueEvents(env, at + 120);
+    const { calls, fetcher } = capture();
+    expect(await sendDue(env, at + 120, fetcher)).toBe(1);
+    const sig = signatures(calls[0]?.headers.get('Emanet-Signature') ?? null);
+    const message = `${sig.t}.${calls[0]?.body ?? ''}`;
+    expect(sig.v1).toEqual([await hmacHex(second ?? '', message), await hmacHex(first, message)]);
+
+    // A day later only the new secret signs.
+    await coreHooks().testAddEvent('org-1', 'case.delivered', { case_id: 'c-3' });
+    const later = at + 60 + 24 * 3600 + 1;
+    await enqueueEvents(env, later);
+    const after = capture();
+    expect(await sendDue(env, later, after.fetcher)).toBe(1);
+    expect(signatures(after.calls[0]?.headers.get('Emanet-Signature') ?? null).v1).toHaveLength(1);
+  });
+
+  it('sends a signed test event now and records it, without counting against the webhook', async () => {
+    const at = now();
+    const { id, secret } = await createWebhook(
+      env,
+      {
+        orgId: 'org-1',
+        url: 'https://bank.example/hook',
+        events: ['case.delivered'],
+        uid: 'owner-1',
+      },
+      at,
+    );
+    const { calls, fetcher } = capture();
+    expect(await sendTest(env, 'org-1', id, at, fetcher)).toMatchObject({ status: 204 });
+    const body = JSON.parse(calls[0]?.body ?? '{}') as { type: string; id: string };
+    expect(body.type).toBe('webhook.test');
+    expect(calls[0]?.headers.get('Emanet-Event-Id')).toBe(body.id);
+    const sig = signatures(calls[0]?.headers.get('Emanet-Signature') ?? null);
+    expect(sig.v1).toEqual([await hmacHex(secret, `${sig.t}.${calls[0]?.body ?? ''}`)]);
+    const failing = (() => Promise.reject(new Error('down'))) as unknown as typeof fetch;
+    expect(await sendTest(env, 'org-1', id, at, failing)).toMatchObject({ status: 0 });
+    expect((await listWebhooks(env, 'org-1'))[0]?.consecutive_failures).toBe(0);
+    const logged = await env.DB.prepare(
+      `SELECT status FROM deliveries WHERE webhook_id = ? AND event_type = 'webhook.test' ORDER BY created_at, status`,
+    )
+      .bind(id)
+      .all<{ status: string }>();
+    expect(logged.results.map((r) => r.status).sort()).toEqual(['delivered', 'failed']);
+    expect(await sendTest(env, 'org-2', id, at, fetcher)).toBeNull();
   });
 });

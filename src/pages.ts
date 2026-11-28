@@ -1,4 +1,6 @@
 import type { CaseStatus, CaseView, FieldDefinition, OrgRole, Province } from './core';
+import { picker } from './picker';
+import { MAX_BYTES } from './csv';
 import { PLACE_KINDS } from './core';
 import { card, facts, pageHead, split, stat, stats, tabs, wrapTables } from './dash';
 import { icon, scene, type IconName } from './icons';
@@ -754,8 +756,17 @@ export function upload(
   }
   body += `<h2>Check a file</h2>
     <form method="post" enctype="multipart/form-data" class="stack">
-      <label>CSV file <input type="file" name="file" accept=".csv,text/csv" required></label>
-      <div><button type="submit">Check file</button></div>
+      ${picker({
+        kind: 'file',
+        id: 'pick-csv',
+        name: 'file',
+        label: 'CSV file',
+        button: 'Choose the CSV file',
+        accept: '.csv,text/csv',
+        maxBytes: MAX_BYTES,
+        hint: 'At most 2 MB and 2,000 rows. Nothing is imported until you have checked it.',
+      })}
+      <div><button type="submit" data-picker-submit>Check file</button></div>
     </form>`;
   return layout('Upload CSV', { ...nav, current: 'upload' }, body);
 }
@@ -814,18 +825,32 @@ export function webhooksPage(
   nav: Nav,
   hooks: Webhook[],
   deliveries: (Delivery & { url: string })[],
-  created: { secret: string } | null,
+  /** What just happened: a secret to copy (new webhook or new secret), or a test's result. */
+  outcome: { secret: string; rolled?: boolean } | { test: { status: number; ms: number } } | null,
   error: string | null,
   fresh: boolean,
+  now = 0,
 ): string {
   const org = nav.org;
   if (!org) throw new Error('webhooksPage needs an organization');
+  const secretCell = (h: Webhook) =>
+    `<code translate="no">whsec_…${esc(h.secret_hint ?? '????')}</code>${
+      h.secret_set_at ? `<br><span class="hint">Made ${day(h.secret_set_at)}</span>` : ''
+    }${
+      h.previous_until && h.previous_until > now
+        ? `<br><span class="hint">The previous secret also signs until ${moment(h.previous_until)}</span>`
+        : ''
+    }`;
   const rows = hooks.length
-    ? `<table><thead><tr><th>Address</th><th>Events</th><th>State</th><th></th></tr></thead><tbody>${hooks
+    ? `<table><thead><tr><th>Address</th><th>Events</th><th>Signing secret</th><th>State</th><th></th></tr></thead><tbody>${hooks
         .map(
           (h) => `<tr><td>${data(h.url)}</td><td translate="no">${esc(h.events.join(', '))}</td>
+            <td>${secretCell(h)}</td>
             <td>${h.disabled_at ? WEBHOOK_OFF[h.disabled_reason ?? 'failures'] : 'On'}</td>
-            <td class="actions">${h.disabled_at && fresh ? `<form method="post" action="/o/${org.id}/webhooks/${h.id}/enable"><button class="secondary" type="submit">Switch on</button></form>` : ''}
+            <td class="actions">
+            <form method="post" action="/o/${org.id}/webhooks/${h.id}/test"><button class="secondary" type="submit">Send a test</button></form>
+            ${fresh ? `<form method="post" action="/o/${org.id}/webhooks/${h.id}/secret"><button class="secondary" type="submit">New secret</button></form>` : ''}
+            ${h.disabled_at && fresh ? `<form method="post" action="/o/${org.id}/webhooks/${h.id}/enable"><button class="secondary" type="submit">Switch on</button></form>` : ''}
             <form method="post" action="/o/${org.id}/webhooks/${h.id}/delete"><button class="secondary" type="submit">Delete</button></form></td></tr>`,
         )
         .join('')}</tbody></table>`
@@ -849,14 +874,32 @@ export function webhooksPage(
         ).join('')}</div></fieldset>
         <div><button type="submit">Add webhook</button></div>
       </form>`
-    : `<p class="panel">Adding a webhook needs a recent second factor. <a href="/signin?second_factor=1&amp;return=${encodeURIComponent(`/o/${org.id}/webhooks`)}">Verify it now</a>.</p>`;
+    : `<p class="panel">Adding a webhook or making a new secret needs a recent second factor. <a href="/signin?second_factor=1&amp;return=${encodeURIComponent(`/o/${org.id}/webhooks`)}">Verify it now</a>.</p>`;
+  let shown = '';
+  if (outcome && 'secret' in outcome) {
+    shown = `<div class="notice" role="status"><p><strong>Copy the signing secret now. It won’t be shown again.</strong></p>
+      <code class="secret" translate="no">${esc(outcome.secret)}</code>
+      <p>${
+        outcome.rolled
+          ? 'For the next 24 hours each request is signed with this secret and with the previous one, so your receiver can switch to it without missing an event.'
+          : 'Keep it where your receiver can read it, like a password. Then send a test to check that your receiver accepts the signature.'
+      }</p></div>`;
+  } else if (outcome && 'test' in outcome) {
+    const { status, ms } = outcome.test;
+    shown =
+      status >= 200 && status < 300
+        ? `<p class="notice" role="status">The test was delivered: your address answered <span translate="no">HTTP ${String(status)}</span> in <span translate="no">${String(ms)} ms</span>.</p>`
+        : status === 0
+          ? `<p class="error" role="alert">The test couldn’t reach your address (no answer within 10 seconds, or the connection was refused).</p>`
+          : `<p class="error" role="alert">Your address answered <span translate="no">HTTP ${String(status)}</span>. Anything other than 2xx counts as a failure: check the signature check and the logs on your side.</p>`;
+  }
   return layout(
     'Webhooks',
     { ...nav, current: 'integrations' },
     `${integrationTabs(org.id, 'webhooks')}<h1>Webhooks</h1>
-     <p class="lede">We call your address when a vehicle reaches custody, a case expires, 2earl rejects a case it couldn’t identify, or an invoice is issued. Each call is signed: check the <code translate="no">Emanet-Signature</code> header with the secret.</p>
+     <p class="lede">We call your address when a vehicle reaches custody, a case expires, 2earl rejects a case it couldn’t identify, or an invoice is issued. Each call is signed with the webhook’s own secret: we make it when you add the webhook and show it to you once. Check the <code translate="no">Emanet-Signature</code> header with it, as the <a href="/docs/api#webhooks">API documentation</a> shows.</p>
      ${error ? `<p class="error">${esc(error)}</p>` : ''}
-     ${created ? `<div class="notice"><p>Copy the signing secret now. It won’t be shown again.</p><code class="secret" translate="no">${esc(created.secret)}</code></div>` : ''}
+     ${shown}
      ${rows}
      <h2>New webhook</h2>${form}
      <h2>Recent deliveries</h2>${log}`,

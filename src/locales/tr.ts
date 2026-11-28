@@ -18,6 +18,34 @@ export const tr: Catalog = {
   ],
   monthsShort: ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'],
   messages: {
+    'Adding a webhook or making a new secret needs a recent second factor. <0>Verify it now</0>.':
+      'Webhook eklemek ya da yeni gizli anahtar oluşturmak için yakın zamanda ikinci adım doğrulaması gerekir. <0>Şimdi doğrulayın</0>.',
+    'Keep it where your receiver can read it, like a password. Then send a test to check that your receiver accepts the signature.':
+      'Alıcınızın okuyabileceği bir yerde, bir parola gibi saklayın. Ardından alıcınızın imzayı kabul ettiğini görmek için bir deneme gönderin.',
+    'For the next 24 hours each request is signed with this secret and with the previous one, so your receiver can switch to it without missing an event.':
+      'Önümüzdeki 24 saat boyunca her istek hem bu anahtarla hem öncekiyle imzalanır; alıcınız hiçbir olayı kaçırmadan yeni anahtara geçebilir.',
+    'New secret': 'Yeni gizli anahtar',
+    'Send a test': 'Deneme gönder',
+    'Signing secret': 'İmza anahtarı',
+    'Verify it now': 'Şimdi doğrulayın',
+    'Made <0/>': 'Oluşturuldu: <0/>',
+    'The previous secret also signs until <0/>':
+      'Önceki anahtar da şu zamana kadar imzalıyor: <0/>',
+    'The test was delivered: your address answered <0/> in <1/>.':
+      'Deneme teslim edildi: adresiniz <1/> içinde <0/> yanıtı verdi.',
+    'The test couldn’t reach your address (no answer within 10 seconds, or the connection was refused).':
+      'Deneme adresinize ulaşamadı (10 saniye içinde yanıt yok ya da bağlantı reddedildi).',
+    'Your address answered <0/>. Anything other than 2xx counts as a failure: check the signature check and the logs on your side.':
+      'Adresiniz <0/> yanıtı verdi. 2xx dışındaki her yanıt başarısız sayılır: kendi tarafınızdaki imza kontrolüne ve kayıtlara bakın.',
+    'We call your address when a vehicle reaches custody, a case expires, 2earl rejects a case it couldn’t identify, or an invoice is issued. Each call is signed with the webhook’s own secret: we make it when you add the webhook and show it to you once. Check the <0/> header with it, as the <1>API documentation</1> shows.':
+      'Bir araç yediemine teslim edildiğinde, bir dosyanın süresi dolduğunda, 2earl kimliğini doğrulayamadığı bir dosyayı reddettiğinde ya da fatura kesildiğinde adresinizi çağırırız. Her çağrı webhook’un kendi gizli anahtarıyla imzalanır: anahtarı webhook’u eklediğinizde biz oluşturur ve size bir kez gösteririz. <0/> başlığını bu anahtarla, <1>API belgelerinde</1> gösterildiği gibi doğrulayın.',
+    'Choose the CSV file': 'CSV dosyasını seç',
+    'At most 2 MB and 2,000 rows. Nothing is imported until you have checked it.':
+      'En çok 2 MB ve 2.000 satır. Kontrol etmeden hiçbir şey içe aktarılmaz.',
+    'Choose the file': 'Dosyayı seç',
+    'A PDF, or a photo or scan as JPEG or PNG; at most 10 MB.':
+      'PDF ya da JPEG veya PNG fotoğraf veya tarama; en çok 10 MB.',
+    'Choose files': 'Dosya seç',
     'Choose a district': 'İlçe seçin',
     Team: 'Ekip',
     'Team and roles': 'Ekip ve roller',
