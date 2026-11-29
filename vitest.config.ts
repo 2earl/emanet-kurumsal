@@ -195,6 +195,7 @@ const PARTNERS = {
   'org-3': { id: 'p-3', orgId: 'org-3', kind: 'vys', legalName: 'Yeni Varlık A.Ş.', status: 'invited', reconfirmDays: 14 },
 };
 const cases = new Map();
+let destroyed = [];
 const viewed = [];
 const INVOICE = { id: 'inv-1', number: 'EMN2026000000001', issued_at: Math.floor(Date.now() / 1000) - 86400, net_kurus: 1000000,
   kdv_kurus: 200000, total_kurus: 1200000, paid_kurus: 0, status: 'issued', cases: 1 };
@@ -256,6 +257,11 @@ export class PartnerApi extends WorkerEntrypoint {
     return ok([...cases.values()].filter((c) => c.orgId === orgId && refs.includes(c.external_ref))
       .map((c) => ({ id: c.id, external_ref: c.external_ref, status: c.status })));
   }
+  async recordDestruction(kind, records) {
+    destroyed.push([kind, records]);
+    return ok(null);
+  }
+  async testDestroyed() { return destroyed; }
   async confirmCases(orgId, actor, ids) { return ok({ confirmed: ids.length }); }
   async withdrawCase(orgId, actor, id, reason) {
     for (const [k, c] of cases) if (c.orgId === orgId && c.id === id) {
@@ -278,7 +284,7 @@ export class PartnerApi extends WorkerEntrypoint {
     events.push({ orgId, id, type, data, created_at, cursor: created_at + '.' + id });
     return id;
   }
-  async testReset() { cases.clear(); events.length = 0; integrations.length = 0; tickets.clear(); }
+  async testReset() { cases.clear(); events.length = 0; integrations.length = 0; tickets.clear(); destroyed = []; }
 
   // Timelines, custody documents, invoices and the report.
   async testDeliver(orgId, caseId) {
