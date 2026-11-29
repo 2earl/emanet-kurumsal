@@ -65,6 +65,34 @@ describe('joining Emanet', () => {
     expect((await post(`/join/${token}`, right, {})).status).toBe(303);
   });
 
+  it('shows the six steps and whose move it is', async () => {
+    const { id, cookie } = await started();
+    const view = async () =>
+      (await request(`/onboarding/${id}`, { headers: { Cookie: cookie } })).text();
+    const first = await view();
+    expect(first).toContain('Your move: create the company’s organization.');
+    expect(first).toContain('class="journey"');
+    expect(first).toContain(`href="/onboarding/${id}/org">Continue`);
+    expect(first).toContain('Approval by 2earl');
+    await post(`/onboarding/${id}/org`, cookie, { mode: 'new', name: 'Örnek Bank' });
+    await post(`/onboarding/${id}/details`, cookie, DETAILS);
+    const docs = await view();
+    expect(docs).toContain('Your move: upload the documents.');
+    expect(docs).toContain('Still needed: Signature circular, Tax certificate');
+    for (const kind of ['signature_circular', 'tax_certificate']) {
+      await upload(`/onboarding/${id}/documents`, cookie, kind, new File([PDF], `${kind}.pdf`));
+    }
+    await coreHooks().testDraftOnly(true);
+    try {
+      const waits = await view();
+      expect(waits).toContain('2earl is completing its own details in the agreement.');
+      expect(waits).toContain('journey-turn theirs');
+    } finally {
+      await coreHooks().testDraftOnly(false);
+    }
+    expect(await view()).toContain('Your move: read and accept the agreement.');
+  });
+
   it('keeps one account out of another’s application', async () => {
     const { id } = await started();
     const other = await signIn('joiner-2');
