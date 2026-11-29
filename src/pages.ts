@@ -184,7 +184,11 @@ export function layout(title: string, nav: Nav, body: string): string {
   const account = nav.signedIn
     ? `<div class="account">${org ? `<span><span class="who-name" translate="no">${esc(org.name)}</span><span class="who-role">${ROLE_NAME[org.role]}</span></span>` : ''}
         <form method="post" action="/signout"><button class="link" type="submit">Sign out</button></form></div>`
-    : `<div class="account"><a class="button" href="/signin">Sign in</a></div>`;
+    : // Signed out: one way to sign in per page. A page that offers it itself (the start page)
+      // gets no second button in the rail; any other page keeps the rail's.
+      body.includes('href="/signin"')
+      ? ''
+      : `<div class="account"><a class="button" href="/signin">Sign in</a></div>`;
   const topbar = org
     ? `<div class="topbar"><p class="where">${nav.current ? `<strong>${SECTION_NAME[nav.current]}</strong>` : ''}</p>
         <div class="tools">
@@ -203,7 +207,7 @@ export function layout(title: string, nav: Nav, body: string): string {
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <script src="/app.js" defer></script>
 </head>
-<body class="shell">
+<body class="shell${account ? '' : ' bare'}">
 <a class="skip" href="#main">Skip to content</a>
 <header class="rail">
   <a class="brand" href="/">${MARK}<span translate="no">Emanet Kurumsal</span></a>

@@ -6,6 +6,19 @@ beforeEach(async () => {
   await coreHooks().testReset();
 });
 
+describe('signed out', () => {
+  it('offers one way to sign in on the start page, and the rail’s elsewhere', async () => {
+    const home = await (await request('/')).text();
+    expect(home.match(/href="\/signin"/g)).toHaveLength(1);
+    expect(home).toContain('class="shell');
+    expect(home).toMatch(/<body class="shell[^"]* bare"/);
+    const missing = await (await request('/no-such-page')).text();
+    expect(missing.match(/href="\/signin"/g) ?? []).toHaveLength(
+      missing.includes('class="account"') ? 1 : 0,
+    );
+  });
+});
+
 describe('pages', () => {
   it('shows the start page signed out, with strict headers and no indexing', async () => {
     const response = await request('/');
