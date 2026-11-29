@@ -241,7 +241,9 @@ export class PartnerApi extends WorkerEntrypoint {
   }
   async listCases(orgId, query) {
     const q = (query.search ?? '').replace(/\\s/g, '').toUpperCase();
+    const open = (c) => c.status === 'active' || c.status === 'pending_identity';
     const all = [...cases.values()].filter((c) => c.orgId === orgId && (!query.status || c.status === query.status)
+      && (query.expiringBefore === undefined || (open(c) && c.expires_at <= query.expiringBefore))
       && (!q || c.external_ref === query.search || c.vehicle.plate === q));
     return ok({ cases: all.slice(0, query.limit ?? 50), next_cursor: null });
   }
@@ -249,6 +251,10 @@ export class PartnerApi extends WorkerEntrypoint {
     const counts = { pending_identity: 0, active: 0, delivered: 0, withdrawn: 0, expired: 0 };
     for (const c of cases.values()) if (c.orgId === orgId) counts[c.status]++;
     return ok(counts);
+  }
+  async casesByRefs(orgId, refs) {
+    return ok([...cases.values()].filter((c) => c.orgId === orgId && refs.includes(c.external_ref))
+      .map((c) => ({ id: c.id, external_ref: c.external_ref, status: c.status })));
   }
   async confirmCases(orgId, actor, ids) { return ok({ confirmed: ids.length }); }
   async withdrawCase(orgId, actor, id, reason) {

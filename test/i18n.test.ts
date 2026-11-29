@@ -35,6 +35,8 @@ describe('Turkish', () => {
       ['/o/org-1/cases?status=delivered', member],
       ['/o/org-1/cases?q=nothing', member],
       ['/o/org-1/cases?status=withdrawn', member],
+      ['/o/org-1/cases?status=expiring', member],
+      ['/o/org-1/cases/bulk', member],
       ['/o/org-1/cases/new', member],
       [`/o/org-1/cases/${caseId}`, member],
       [`/o/org-1/cases/${caseId}?saved=1`, member],
@@ -166,6 +168,39 @@ describe('Turkish', () => {
       .bind(crypto.randomUUID())
       .run();
     await (await request('/o/org-1/webhooks', { headers: { ...tr, Cookie: owner } })).text();
+    // Many cases at once: a mistake, the check (open, closed, unknown), and the outcome.
+    const bulk = (form: Record<string, string | string[]>, path = '/o/org-1/cases/bulk') => {
+      const body = new URLSearchParams();
+      for (const [key, value] of Object.entries(form))
+        for (const v of [value].flat()) body.append(key, v);
+      return request(path, {
+        method: 'POST',
+        headers: {
+          ...tr,
+          Cookie: member,
+          Origin: ORIGIN,
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body,
+      }).then((r) => r.text());
+    };
+    await bulk({ action: 'withdraw', refs: 'TR-1' });
+    await bulk({ action: 'confirm', refs: '' });
+    await bulk({ action: 'withdraw', reason: 'Ödendi', refs: 'TR-1\nTR-2\nYOK-1' });
+    await bulk({ action: 'confirm', refs: 'TR-1\nYOK-1' });
+    await bulk(
+      { action: 'confirm', case_ids: [caseId], case_refs: ['TR-1'] },
+      '/o/org-1/cases/bulk/apply',
+    );
+    await bulk(
+      {
+        action: 'withdraw',
+        reason: 'Ödendi',
+        case_ids: [caseId, 'nope'],
+        case_refs: ['TR-1', 'X'],
+      },
+      '/o/org-1/cases/bulk/apply',
+    );
     expect([...missing].sort()).toEqual([]);
   });
 

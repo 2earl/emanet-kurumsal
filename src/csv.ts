@@ -401,3 +401,33 @@ export function templateCsv(fields: {
   const quote = (v: string) => (/[;"\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
   return `\uFEFF${columns.map(quote).join(';')}\r\n${example.map(quote).join(';')}\r\n`;
 }
+
+/** At most this many references in one bulk confirm or withdraw. */
+export const MAX_REFS = 2000;
+
+/**
+ * The references in pasted text or a file, for acting on many cases at once. A CSV with a
+ * reference column (external_ref, referans: the same names the upload takes) gives that column;
+ * anything else gives the first value of every line, so a list pasted from a spreadsheet column
+ * works, and so does the cases list downloaded from here (your_reference). Repeats count once.
+ */
+export function referencesFrom(text: string): { refs: string[]; error: string | null } {
+  const clean = text.replace(/^\uFEFF/, '');
+  if (clean.includes('�')) {
+    return { refs: [], error: 'The file is not UTF-8. In Excel, save it as “CSV UTF-8”.' };
+  }
+  const firstLine = clean.split(/\r?\n/, 1)[0] ?? '';
+  const rows = splitCsv(clean, detectDelimiter(firstLine));
+  const header = rows[0]?.map(normalizeHeader) ?? [];
+  const column = header.findIndex(
+    (name) => COLUMNS[name] === 'external_ref' || name === 'reference' || name === 'your_reference',
+  );
+  const values = (column === -1 ? rows : rows.slice(1)).map((row) =>
+    (row[column === -1 ? 0 : column] ?? '').trim(),
+  );
+  const refs = [...new Set(values.filter((value) => value !== '' && value.length <= 100))];
+  if (refs.length > MAX_REFS) {
+    return { refs: [], error: `At most ${String(MAX_REFS)} references at once.` };
+  }
+  return { refs, error: null };
+}

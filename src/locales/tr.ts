@@ -629,6 +629,58 @@ export const tr: Catalog = {
     'Each call carries <0/>, where the hex is HMAC-SHA256 of <1/> with the webhook’s secret. Refuse calls more than five minutes old, and use <2/> to ignore repeats.':
       'Her çağrı <0/> başlığını taşır; buradaki onaltılık değer, webhook’un gizli anahtarıyla <1/> üzerinden hesaplanan HMAC-SHA256’dır. Beş dakikadan eski çağrıları reddedin, tekrarları ayıklamak için <2/> başlığını kullanın.',
 
+    // Many cases at once
+    'Confirm or withdraw many': 'Toplu teyit veya geri çekme',
+    'Confirm or withdraw many cases': 'Birden çok dosyayı teyit edin veya geri çekin',
+    'Give the references of the cases, one per line or as a CSV file. You see what was found before anything changes.':
+      'Dosyaların referanslarını her satıra bir tane yazın ya da CSV dosyası olarak verin. Hiçbir şey değişmeden önce neyin bulunduğunu görürsünüz.',
+    'What to do': 'Ne yapılacak',
+    'Confirm: the seizure orders still stand, keep agents looking':
+      'Teyit: haciz kararları hâlâ geçerli, görevliler aramayı sürdürsün',
+    'Withdraw: agents stop looking; this can’t be undone':
+      'Geri çek: görevliler aramayı bırakır; bu geri alınamaz',
+    '(when withdrawing; the same for every case)': '(geri çekerken; her dosya için aynı)',
+    'Debt paid': 'Borç ödendi',
+    'References, one per line': 'Referanslar, her satıra bir tane',
+    'Or a CSV file': 'Ya da bir CSV dosyası',
+    'Choose a CSV file': 'CSV dosyası seçin',
+    'A column named external_ref, referans or your_reference, or the references in the first column. At most 2,000.':
+      'external_ref, referans ya da your_reference adlı bir sütun veya ilk sütunda referanslar. En fazla 2.000.',
+    'Check the references': 'Referansları kontrol et',
+    'Give a reason for withdrawing.': 'Geri çekme nedenini yazın.',
+    'Paste at least one reference, or choose a file.':
+      'En az bir referans yapıştırın ya da bir dosya seçin.',
+    'To confirm': 'Teyit edilecek',
+    'To withdraw': 'Geri çekilecek',
+    'Already closed': 'Zaten kapalı',
+    'No case of yours has these references. Check them for typos.':
+      'Bu referanslarla size ait dosya yok. Yazım hatası olup olmadığına bakın.',
+    'Delivered, withdrawn or expired: nothing to do.':
+      'Teslim edilmiş, geri çekilmiş ya da süresi dolmuş: yapılacak bir şey yok.',
+    'Agents stop looking for these vehicles at once. This can’t be undone; to search again, send a case again.':
+      'Görevliler bu araçları aramayı hemen bırakır. Bu geri alınamaz; yeniden aratmak için dosyayı yeniden gönderin.',
+    'Agents keep looking for these vehicles for another period.':
+      'Görevliler bu araçları bir dönem daha aramayı sürdürür.',
+    'Reason: <0/>': 'Neden: <0/>',
+    'Withdraw these cases': 'Bu dosyaları geri çek',
+    'Confirm these cases': 'Bu dosyaları teyit et',
+    'Start again': 'Baştan başla',
+    'Nothing to do with these references. <0/>': 'Bu referanslarla yapılacak bir şey yok. <0/>',
+    'At most <0/> cases are withdrawn at once. Withdraw these, then check the same list again for the other <1/>.':
+      'Tek seferde en fazla <0/> dosya geri çekilir. Bunları geri çekin, sonra kalan <1/> dosya için aynı listeyi yeniden kontrol edin.',
+    'Cases withdrawn: <0/>': 'Geri çekilen dosya: <0/>',
+    'Cases confirmed: <0/>': 'Teyit edilen dosya: <0/>',
+    'Not done': 'Yapılamayanlar',
+    Why: 'Neden',
+    'Back to cases': 'Dosyalara dön',
+    'Do more': 'Devam et',
+    'and <0/> more': 've <0/> tane daha',
+    'Expiring this week': 'Bu hafta süresi dolacaklar',
+    'This week': 'Bu hafta',
+    'No open case runs out within a week.': 'Bir hafta içinde süresi dolacak açık dosya yok.',
+    'Open cases whose confirmation runs out within seven days. Agents stop looking for a vehicle when it does; confirm the ones whose seizure order still stands.':
+      'Teyit süresi yedi gün içinde dolacak açık dosyalar. Süre dolunca görevliler aracı aramayı bırakır; haciz kararı hâlâ geçerli olanları teyit edin.',
+
     // Problems
     'Not found': 'Bulunamadı',
     'This page doesn’t exist.': 'Bu sayfa yok.',
