@@ -32,6 +32,22 @@ describe('CSV', () => {
     expect(parseLira('abc')).toBeNull();
   });
 
+  it('reads the no-expiry column in either language, and refuses anything else', () => {
+    const csv = [
+      'referans,plaka,marka,model,icra_dairesi,dosya_no,serh_tarihi,dayanak,süresiz',
+      'A,34ABC123,Renault,Clio,Ofis,1,2026-01-01,rehin,evet',
+      'B,34ABC124,Renault,Clio,Ofis,2,2026-01-01,rehin,no',
+      'C,34ABC125,Renault,Clio,Ofis,3,2026-01-01,rehin,',
+      'D,34ABC126,Renault,Clio,Ofis,4,2026-01-01,rehin,belki',
+    ].join('\n');
+    const { cases, errors } = parseCases(csv, none);
+    expect(cases.map((c) => c.standing)).toEqual([true, false, undefined]);
+    expect(errors).toEqual([
+      { row: 5, message: 'The standing column must be yes or no (evet or hayır).' },
+    ]);
+    expect(templateCsv(none)).toContain(';standing');
+  });
+
   it('merges rows of one reference into one case with several places', () => {
     const csv = [
       'external_ref,plate,make,model,icra_office,icra_file_no,serh_date,legal_basis,address,district,city,case.principal',

@@ -72,7 +72,9 @@ describe('what a partner sees', () => {
     const list = await request('/o/org-1/invoices.csv', { headers: { Cookie: auditor } });
     expect(list.headers.get('Content-Disposition')).toContain('attachment');
     const rows = (await list.text()).trim().split('\r\n');
-    expect(rows[0]).toBe('number,issued,vehicles,net_try,vat_try,total_try,paid_try,status');
+    expect(rows[0]).toBe(
+      'number,issued,vehicles,net_try,vat_try,vat_withheld_try,total_try,paid_try,status',
+    );
     expect(rows[1]).toContain('EMN2026000000001');
     const lines = await request('/o/org-1/invoices/inv-1/lines.csv', {
       headers: { Cookie: auditor },

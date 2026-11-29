@@ -200,6 +200,50 @@ describe('pages', () => {
     expect(again).toContain('<option value="Kadıköy">');
   });
 
+  it('keeps a case without expiry only with the 24-hour withdrawal promise', async () => {
+    const member = await signIn('member-1');
+    const form = await (
+      await request('/o/org-1/cases/new', { headers: { Cookie: member } })
+    ).text();
+    expect(form).toContain('name="standing" value="1"');
+    const base = {
+      plate: '34 abc 125',
+      vin: 'VF1RJA00061234569',
+      make: 'Renault',
+      model: 'Clio',
+      external_ref: 'K-ST',
+      icra_office: 'İstanbul 5. İcra Dairesi',
+      icra_file_no: '2026/9',
+      serh_date: '2026-10-01',
+      legal_basis: 'rehin',
+      standing: '1',
+    };
+    const refused = await post('/o/org-1/cases/new', member, base);
+    expect(refused.status).toBe(422);
+    expect(await refused.text()).toContain('Tick the box');
+    const saved = await post('/o/org-1/cases/new', member, { ...base, standing_ack: '1' });
+    expect(saved.status).toBe(303);
+    const where = saved.headers.get('Location') ?? '';
+    const html = await (await request(where, { headers: { Cookie: member } })).text();
+    expect(html).toContain('No expiry (until withdrawn)');
+    expect(html).toContain('Let it expire unless confirmed');
+    const list = await (
+      await request('/o/org-1/cases?status=standing', { headers: { Cookie: member } })
+    ).text();
+    expect(list).toContain('K-ST');
+    const id = where.split('/cases/')[1]?.split('?')[0] ?? '';
+    const ended = await post(`/o/org-1/cases/${id}/standing`, member, { standing: '0' });
+    expect(ended.headers.get('Location')).toContain('confirmed=1');
+    expect((await post(`/o/org-1/cases/${id}/standing`, member, { standing: '1' })).status).toBe(
+      422,
+    );
+    const back = await post(`/o/org-1/cases/${id}/standing`, member, {
+      standing: '1',
+      standing_ack: '1',
+    });
+    expect(back.headers.get('Location')).toContain('standing=1');
+  });
+
   it('lets auditors read but not write', async () => {
     const auditor = await signIn('auditor-1');
     expect((await request('/o/org-1/cases', { headers: { Cookie: auditor } })).status).toBe(200);

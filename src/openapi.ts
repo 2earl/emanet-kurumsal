@@ -6,7 +6,7 @@
  * `test/openapi.test.ts` fails when a route in src/api.ts is missing here, or the other way round.
  */
 
-export const API_VERSION = '1.4.0';
+export const API_VERSION = '1.5.0';
 
 type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
 type Schema = { [key: string]: Json };
@@ -305,6 +305,7 @@ export const CASE_VIEW_EXAMPLE = {
   ],
   attributes: {},
   fee_kurus: 1000000,
+  standing: false,
   last_confirmed_at: 1795800000,
   expires_at: 1797009600,
   delivered_at: null,
@@ -471,6 +472,12 @@ function build(origin: string, loginOrigin: string): Schema {
               description: 'Only cases in this status.',
             },
             {
+              name: 'standing',
+              in: 'query',
+              schema: { type: 'boolean' },
+              description: 'With `true`, only open cases without expiry.',
+            },
+            {
               name: 'updated_since',
               in: 'query',
               schema: { type: 'integer', format: 'int64' },
@@ -588,6 +595,36 @@ function build(origin: string, loginOrigin: string): Schema {
               'delivery_in_review',
             ]),
             '422': errorResponse('The reason is missing or too long.', ['invalid_reason']),
+          },
+        },
+      },
+      '/cases/{id}/standing': {
+        post: {
+          tags: ['Cases'],
+          operationId: 'setCaseStanding',
+          summary: 'Keep a case without expiry, or end that',
+          description:
+            'With `true`, the case never expires: agents look until you withdraw it or the vehicle is delivered, and no confirmation is needed. Withdraw it within 24 hours of the debt being settled or the order lifted (your agreement); your organization answers for a seizure it should have withdrawn. With `false`, the case expires one confirmation interval from now unless confirmed. Needs `emanet:cases.write`.',
+          parameters: [caseId],
+          requestBody: {
+            required: true,
+            content: jsonBody(
+              {
+                type: 'object',
+                required: ['standing'],
+                properties: { standing: { type: 'boolean' } },
+              },
+              { standing: true },
+            ),
+          },
+          responses: {
+            '200': { description: 'The case.', content: jsonBody(ref('Case')) },
+            '400': errorResponse('The body isn’t `{ "standing": true | false }`.', [
+              'invalid_json',
+            ]),
+            ...common,
+            '404': errorResponse('No such case.', ['not_found']),
+            '409': errorResponse('The case is closed.', ['case_closed']),
           },
         },
       },
@@ -936,6 +973,11 @@ function build(origin: string, loginOrigin: string): Schema {
               additionalProperties: true,
               description: 'Your custom fields for vehicles.',
             },
+            standing: {
+              type: 'boolean',
+              description:
+                'True: the case never expires and needs no confirmation, until you withdraw it. Left out on an update, the case keeps what it had.',
+            },
           },
         },
         Case: {
@@ -997,8 +1039,12 @@ function build(origin: string, loginOrigin: string): Schema {
             fee_kurus: kurus(
               'The fee owed if the vehicle is delivered, fixed from your price list when the case was added.',
             ),
+            standing: { type: 'boolean', description: 'The case never expires (until withdrawn).' },
             last_confirmed_at: unix('When you last confirmed the case.'),
-            expires_at: unix('When the case expires unless confirmed.'),
+            expires_at: {
+              ...unix('When the case expires unless confirmed; null for a case without expiry.'),
+              type: ['integer', 'null'],
+            },
             delivered_at: {
               ...unix('When the vehicle reached custody.'),
               type: ['integer', 'null'],
@@ -1112,7 +1158,14 @@ function build(origin: string, loginOrigin: string): Schema {
             issued_at: unix('When it was issued.'),
             net_kurus: kurus('Before VAT.'),
             kdv_kurus: kurus('VAT (KDV).'),
-            total_kurus: kurus('Net plus VAT.'),
+            kdv_withholding_tenths: {
+              type: 'integer',
+              minimum: 0,
+              maximum: 10,
+              description: 'KDV tevkifatı you apply, in tenths (5 = 5/10); 0 if none.',
+            },
+            kdv_withheld_kurus: kurus('The VAT you withhold and pay to the tax office yourself.'),
+            total_kurus: kurus('What you pay Emanet: net + VAT − the VAT you withhold.'),
             paid_kurus: kurus('What Emanet has received.'),
             status: { type: 'string', enum: ['issued', 'paid', 'cancelled'] },
             cases: { type: 'integer', description: 'How many delivered cases it covers.' },

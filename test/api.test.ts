@@ -61,6 +61,18 @@ describe('API', () => {
     expect((await api(`/cases/${view.id}`, k)).status).toBe(200);
     const list = await (await api('/cases?status=active', k)).json<{ cases: unknown[] }>();
     expect(list.cases).toHaveLength(1);
+    // No expiry, by API.
+    expect(
+      (await api(`/cases/${view.id}/standing`, k, { method: 'POST', body: { standing: 'yes' } }))
+        .status,
+    ).toBe(400);
+    const standing = await api(`/cases/${view.id}/standing`, k, {
+      method: 'POST',
+      body: { standing: true },
+    });
+    expect(await standing.json()).toMatchObject({ standing: true, expires_at: null });
+    const kept = await (await api('/cases?standing=true', k)).json<{ cases: unknown[] }>();
+    expect(kept.cases).toHaveLength(1);
     const withdrawn = await api(`/cases/${view.id}/withdraw`, k, {
       method: 'POST',
       body: { reason: 'Paid' },

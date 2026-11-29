@@ -231,7 +231,9 @@ export class PartnerApi extends WorkerEntrypoint {
         model: input.model, year: input.year ?? null, colour: input.colour ?? null, attributes: input.vehicle_attributes ?? {} },
       icra_office: input.icra_office, icra_file_no: input.icra_file_no, serh_date: input.serh_date,
       legal_basis: input.legal_basis, places: (input.places ?? []).map((p) => ({ id: crypto.randomUUID(), ...p })),
-      attributes: input.attributes ?? {}, fee_kurus: 1000000, last_confirmed_at: t, expires_at: t + 14 * 86400,
+      attributes: input.attributes ?? {}, fee_kurus: 1000000, last_confirmed_at: t,
+      standing: input.standing === undefined ? (existing?.standing ?? false) : input.standing === true,
+      expires_at: (input.standing ?? existing?.standing) ? null : t + 14 * 86400,
       delivered_at: null, created_at: existing?.created_at ?? t, updated_at: t, actor,
     };
     cases.set(key, { orgId, ...view });
@@ -245,7 +247,8 @@ export class PartnerApi extends WorkerEntrypoint {
     const q = (query.search ?? '').replace(/\\s/g, '').toUpperCase();
     const open = (c) => c.status === 'active' || c.status === 'pending_identity';
     const all = [...cases.values()].filter((c) => c.orgId === orgId && (!query.status || c.status === query.status)
-      && (query.expiringBefore === undefined || (open(c) && c.expires_at <= query.expiringBefore))
+      && (query.expiringBefore === undefined || (open(c) && !c.standing && c.expires_at <= query.expiringBefore))
+      && (query.standing !== true || (open(c) && c.standing))
       && (!q || c.external_ref === query.search || c.vehicle.plate === q));
     return ok({ cases: all.slice(0, query.limit ?? 50), next_cursor: null });
   }
@@ -268,6 +271,13 @@ export class PartnerApi extends WorkerEntrypoint {
   async testDestroyed() { return destroyed; }
   async testMailRefused(orgId, on) { if (on) mailRefused.add(orgId); else mailRefused.delete(orgId); }
   async confirmCases(orgId, actor, ids) { return ok({ confirmed: ids.length }); }
+  async setCaseStanding(orgId, actor, id, standing) {
+    for (const c of cases.values()) if (c.orgId === orgId && c.id === id) {
+      if (c.status !== 'active' && c.status !== 'pending_identity') return fail('case_closed');
+      c.standing = standing; c.expires_at = standing ? null : now() + 14 * 86400; return ok(c);
+    }
+    return fail('not_found');
+  }
   async withdrawCase(orgId, actor, id, reason) {
     for (const [k, c] of cases) if (c.orgId === orgId && c.id === id) {
       if (c.status === 'withdrawn') return fail('case_closed');

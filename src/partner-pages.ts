@@ -148,10 +148,16 @@ export function invoiceDetail(
        <dt>Number</dt><dd>${invoice.number ? data(invoice.number) : 'Not issued by e-Fatura yet'}</dd>
        <dt>Net</dt><dd>${lira(invoice.net_kurus)}</dd>
        <dt>VAT</dt><dd>${lira(invoice.kdv_kurus)}</dd>
-       <dt>Total</dt><dd>${lira(invoice.total_kurus)}</dd>
+       ${
+         invoice.kdv_withheld_kurus
+           ? `<dt>VAT you withhold (tevkifat)</dt><dd>${lira(invoice.kdv_withheld_kurus)} <span translate="no">(${String(invoice.kdv_withholding_tenths ?? 0)}/10)</span></dd>`
+           : ''
+       }
+       <dt>To pay Emanet</dt><dd>${lira(invoice.total_kurus)}</dd>
        <dt>Paid</dt><dd>${lira(invoice.paid_kurus)}</dd>
        <dt>Status</dt><dd>${INVOICE_STATUS[invoice.status]}</dd>
      </dl></div>
+     ${invoice.kdv_withheld_kurus ? '<p class="hint">As a buyer that withholds VAT (belirlenmiş alıcı), you pay the withheld part of the VAT to the tax office yourself and declare it; pay Emanet the rest.</p>' : ''}
      <p class="hint">This page lists what is invoiced. The official invoice is the e-invoice (e-Fatura) sent to your accounting. If it has not reached you, ask us.</p>
      <p class="noprint"><a class="button secondary" href="/o/${esc(org.id)}/invoices/${esc(invoice.id)}/lines.csv">${icon('download')} Download the vehicles (CSV)</a>
        ${org.role === 'auditor' ? '' : `<a href="/o/${esc(org.id)}/support/new?category=invoice&amp;about=${encodeURIComponent(invoice.number ?? invoice.id)}">Ask about this invoice</a>`}</p>
@@ -261,13 +267,24 @@ const csvRows = (rows: (string | number | null)[][]) =>
 
 export function invoicesCsv(invoices: PartnerInvoice[]): string {
   return csvRows([
-    ['number', 'issued', 'vehicles', 'net_try', 'vat_try', 'total_try', 'paid_try', 'status'],
+    [
+      'number',
+      'issued',
+      'vehicles',
+      'net_try',
+      'vat_try',
+      'vat_withheld_try',
+      'total_try',
+      'paid_try',
+      'status',
+    ],
     ...invoices.map((i) => [
       i.number,
       csvDay(i.issued_at),
       i.cases,
       csvLira(i.net_kurus),
       csvLira(i.kdv_kurus),
+      csvLira(i.kdv_withheld_kurus ?? 0),
       csvLira(i.total_kurus),
       csvLira(i.paid_kurus),
       i.status,
