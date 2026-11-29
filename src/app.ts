@@ -593,6 +593,13 @@ export function createApp(now: () => number) {
     const expiring = [...ending.value.cases]
       .sort((a, b) => a.expires_at - b.expires_at)
       .slice(0, 50);
+    let mailProblem: { address: string } | null = null;
+    try {
+      const found = await core(c.env).mailProblem(org(c).orgId);
+      if (found.ok) mailProblem = found.value;
+    } catch {
+      mailProblem = null;
+    }
     // Most recent first on the overview.
     return c.html(
       pages.dashboard(
@@ -602,6 +609,7 @@ export function createApp(now: () => number) {
         expiring,
         may(c, 'emanet:cases.write'),
         confirmedText(c.req.query('confirmed')),
+        mailProblem,
       ),
     );
   });

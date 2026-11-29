@@ -322,6 +322,8 @@ export function dashboard(
   expiring: CaseView[],
   canWrite: boolean,
   notice: string | null,
+  /** Emanet's emails to the company's operations or billing address are being refused. */
+  mailProblem: { address: string } | null = null,
 ): string {
   const org = nav.org;
   if (!org) throw new Error('dashboard needs an organization');
@@ -386,6 +388,11 @@ export function dashboard(
     'Overview',
     { ...nav, current: 'dashboard' },
     `${notice ? `<p class="notice">${esc(notice)}</p>` : ''}
+     ${
+       mailProblem
+         ? `<p class="error" role="alert">Our emails to ${data(mailProblem.address)} don’t arrive: the mailbox refused them or marked them as spam. Your company misses notices of vehicles in custody, cases about to expire and invoices. <a href="/o/${esc(org.id)}/support/new">Tell us the right address</a>, or ask your IT to accept mail from emanet.dev.</p>`
+         : ''
+     }
      ${pageHead({
        title: 'Overview',
        lede: 'Cases stay searchable for as long as you confirm them. Confirm them again, or send them again, before they expire.',

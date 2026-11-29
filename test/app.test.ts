@@ -57,6 +57,18 @@ describe('pages', () => {
     );
   });
 
+  it('tells the company when our emails to its contact don’t arrive', async () => {
+    const member = await signIn('member-1');
+    await coreHooks().testMailRefused('org-1', true);
+    const page = await (await request('/o/org-1', { headers: { Cookie: member } })).text();
+    expect(page).toContain('ops@bounce.example');
+    expect(page).toContain('href="/o/org-1/support/new"');
+    await coreHooks().testMailRefused('org-1', false);
+    expect(await (await request('/o/org-1', { headers: { Cookie: member } })).text()).not.toContain(
+      'ops@bounce.example',
+    );
+  });
+
   it('sends webhook deliveries again from the page, for people who manage integrations', async () => {
     const owner = await signIn('owner-1!aal2');
     await post('/o/org-1/webhooks', owner, {
