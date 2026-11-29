@@ -50,6 +50,8 @@ export interface Webhook {
   secret_set_at: number | null;
   /** Until when requests are also signed with the secret before the current one. */
   previous_until: number | null;
+  /** Deliveries given up and still in the log (30 days), to send again. */
+  failed: number;
 }
 
 /** How long the old secret keeps signing after a new one is made. */
@@ -224,7 +226,8 @@ async function catchUpCursor(env: Env, orgId: string, now: number): Promise<void
 export async function listWebhooks(env: Env, orgId: string): Promise<Webhook[]> {
   const { results } = await env.DB.prepare(
     `SELECT id, url, events, created_by, created_at, disabled_at, disabled_reason, consecutive_failures,
-       secret_hint, secret_set_at, previous_until
+       secret_hint, secret_set_at, previous_until,
+       (SELECT count(*) FROM deliveries d WHERE d.webhook_id = webhooks.id AND d.status = 'failed') AS failed
      FROM webhooks WHERE org_id = ? ORDER BY created_at`,
   )
     .bind(orgId)
@@ -245,6 +248,39 @@ export async function recentDeliveries(
     .bind(orgId, limit)
     .all<Delivery & { url: string }>();
   return results;
+}
+
+/**
+ * Sends deliveries again, with the same event id: one delivery (sent or given up), or every one
+ * a webhook gave up. They go out with the next run of the sender, retried as usual. Nothing is
+ * sent while the webhook is off: `off` says so, and the page asks to switch it on first.
+ */
+export async function resendDeliveries(
+  env: Env,
+  orgId: string,
+  target: { delivery: string } | { webhook: string },
+  now: number,
+): Promise<{ count: number; off: boolean } | null> {
+  const hook = await env.DB.prepare(
+    'delivery' in target
+      ? `SELECT w.id, w.disabled_at FROM deliveries d JOIN webhooks w ON w.id = d.webhook_id
+         WHERE d.id = ? AND w.org_id = ?`
+      : 'SELECT id, disabled_at FROM webhooks WHERE id = ? AND org_id = ?',
+  )
+    .bind('delivery' in target ? target.delivery : target.webhook, orgId)
+    .first<{ id: string; disabled_at: number | null }>();
+  if (!hook) return null;
+  if (hook.disabled_at !== null) return { count: 0, off: true };
+  const result = await env.DB.prepare(
+    'delivery' in target
+      ? `UPDATE deliveries SET status = 'pending', attempts = 0, next_attempt_at = ?, delivered_at = NULL
+         WHERE id = ? AND webhook_id = ? AND status IN ('delivered', 'failed')`
+      : `UPDATE deliveries SET status = 'pending', attempts = 0, next_attempt_at = ?
+         WHERE webhook_id = ? AND status = 'failed'`,
+  )
+    .bind(...('delivery' in target ? [now, target.delivery, hook.id] : [now, hook.id]))
+    .run();
+  return { count: result.meta.changes, off: false };
 }
 
 export async function deleteWebhook(env: Env, orgId: string, id: string): Promise<boolean> {

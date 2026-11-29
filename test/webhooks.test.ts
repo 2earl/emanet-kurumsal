@@ -7,6 +7,7 @@ import {
   enqueueEvents,
   guardWebhooks,
   listWebhooks,
+  resendDeliveries,
   rollSecret,
   sendDue,
   sendTest,
@@ -380,5 +381,68 @@ describe('signing secrets', () => {
       .all<{ status: string }>();
     expect(logged.results.map((r) => r.status).sort()).toEqual(['delivered', 'failed']);
     expect(await sendTest(env, 'org-2', id, at, fetcher)).toBeNull();
+  });
+});
+
+describe('sending again', () => {
+  it('sends one delivery or every given-up one again, with the same event id, while the webhook is on', async () => {
+    const hook = await createWebhook(
+      env,
+      {
+        orgId: 'org-1',
+        url: 'https://bank.example/hook',
+        events: ['case.expired'],
+        uid: 'owner-1',
+      },
+      now(),
+    );
+    for (let i = 0; i < 3; i++)
+      await coreHooks().testAddEvent('org-1', 'case.expired', { case_id: `c-${String(i)}` });
+    await enqueueEvents(env, now());
+    // Two given up, one delivered.
+    await env.DB.prepare(
+      `UPDATE deliveries SET status = 'failed', attempts = 8, last_status = 500
+       WHERE id IN (SELECT id FROM deliveries ORDER BY id LIMIT 2)`,
+    ).run();
+    await env.DB.prepare(
+      `UPDATE deliveries SET status = 'delivered', attempts = 1, last_status = 200, delivered_at = ?
+       WHERE status = 'pending'`,
+    )
+      .bind(now())
+      .run();
+    expect((await listWebhooks(env, 'org-1'))[0]?.failed).toBe(2);
+
+    expect(await resendDeliveries(env, 'org-1', { webhook: hook.id }, now())).toEqual({
+      count: 2,
+      off: false,
+    });
+    expect((await listWebhooks(env, 'org-1'))[0]?.failed).toBe(0);
+    const delivered = await env.DB.prepare(
+      "SELECT id, event_id FROM deliveries WHERE status = 'delivered'",
+    ).first<{ id: string; event_id: string }>();
+    expect(await resendDeliveries(env, 'org-1', { delivery: delivered?.id ?? '' }, now())).toEqual({
+      count: 1,
+      off: false,
+    });
+    // Another organization's delivery isn't found.
+    expect(
+      await resendDeliveries(env, 'org-2', { delivery: delivered?.id ?? '' }, now()),
+    ).toBeNull();
+
+    const ids: string[] = [];
+    const ok = ((_url: string, init: RequestInit) => {
+      ids.push(new Headers(init.headers).get('Emanet-Event-Id') ?? '');
+      return Promise.resolve(new Response(null, { status: 204 }));
+    }) as unknown as typeof fetch;
+    expect(await sendDue(env, now(), ok)).toBe(3);
+    expect(ids).toContain(delivered?.event_id);
+
+    // While the webhook is off, nothing is queued.
+    await env.DB.prepare("UPDATE deliveries SET status = 'failed'").run();
+    await env.DB.prepare('UPDATE webhooks SET disabled_at = ?').bind(now()).run();
+    expect(await resendDeliveries(env, 'org-1', { webhook: hook.id }, now())).toEqual({
+      count: 0,
+      off: true,
+    });
   });
 });

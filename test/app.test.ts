@@ -57,6 +57,34 @@ describe('pages', () => {
     );
   });
 
+  it('sends webhook deliveries again from the page, for people who manage integrations', async () => {
+    const owner = await signIn('owner-1!aal2');
+    await post('/o/org-1/webhooks', owner, {
+      url: 'https://bank.example/hook',
+      events: 'case.expired',
+    });
+    const hook = await env.DB.prepare('SELECT id FROM webhooks LIMIT 1').first<{ id: string }>();
+    const id = crypto.randomUUID();
+    await env.DB.prepare(
+      `INSERT INTO deliveries (id, webhook_id, event_id, event_type, payload, status, attempts, last_status, next_attempt_at, created_at)
+       VALUES (?, ?, 'e1', 'case.expired', '{}', 'failed', 8, 503, 0, ?)`,
+    )
+      .bind(id, hook?.id, Math.floor(Date.now() / 1000))
+      .run();
+    const page = await (await request('/o/org-1/webhooks', { headers: { Cookie: owner } })).text();
+    expect(page).toContain(`action="/o/org-1/webhooks/deliveries/${id}/resend"`);
+    expect(page).toMatch(/Send the given-up again <span class="count" translate="no">1</);
+    const member = await signIn('member-1');
+    expect((await post(`/o/org-1/webhooks/deliveries/${id}/resend`, member, {})).status).toBe(403);
+    const sent = await (await post(`/o/org-1/webhooks/deliveries/${id}/resend`, owner, {})).text();
+    expect(sent).toContain('Sending again: <strong translate="no">1</strong>.');
+    const row = await env.DB.prepare('SELECT status, attempts FROM deliveries WHERE id = ?')
+      .bind(id)
+      .first();
+    expect(row).toEqual({ status: 'pending', attempts: 0 });
+    expect((await post('/o/org-1/webhooks/deliveries/nope/resend', owner, {})).status).toBe(404);
+  });
+
   it('links to the organization’s team in login', async () => {
     const owner = await signIn('owner-1');
     const page = await (await request('/o/org-1', { headers: { Cookie: owner } })).text();

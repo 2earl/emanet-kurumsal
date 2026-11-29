@@ -88,6 +88,7 @@ import {
   rollSecret,
   sendTest,
   recentDeliveries,
+  resendDeliveries,
 } from './webhooks';
 
 /** Emanet Kurumsal: the creditors' web app and API (docs/DESIGN.md §5). */
@@ -1422,6 +1423,25 @@ export function createApp(now: () => number) {
     await recordIntegration(c, 'webhook_secret_rolled', c.req.param('id'));
     return showWebhooks(c, { secret, rolled: true });
   });
+
+  /** Deliveries sent again: one from the log, or every one a webhook gave up. */
+  const resend = async (c: AppContext, target: { delivery: string } | { webhook: string }) => {
+    if (!integrations(c)) return forbidden(c);
+    const result = await resendDeliveries(c.env, org(c).orgId, target, c.get('now'));
+    if (!result) return showWebhooks(c, null, 404);
+    if (result.count > 0) {
+      await recordIntegration(
+        c,
+        'webhook_resent',
+        `${'delivery' in target ? target.delivery : target.webhook}: ${String(result.count)}`,
+      );
+    }
+    return showWebhooks(c, { resent: result });
+  };
+  app.post('/o/:org/webhooks/deliveries/:id/resend', (c) =>
+    resend(c, { delivery: c.req.param('id') }),
+  );
+  app.post('/o/:org/webhooks/:id/resend', (c) => resend(c, { webhook: c.req.param('id') }));
 
   /** One signed `webhook.test` event, sent now, to check the address and the signature check. */
   app.post('/o/:org/webhooks/:id/test', async (c) => {

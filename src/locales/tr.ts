@@ -129,6 +129,16 @@ export const tr: Catalog = {
       'Önümüzdeki 24 saat boyunca her istek hem bu anahtarla hem öncekiyle imzalanır; alıcınız hiçbir olayı kaçırmadan yeni anahtara geçebilir.',
     'New secret': 'Yeni gizli anahtar',
     'Send a test': 'Deneme gönder',
+    'Send again': 'Yeniden gönder',
+    'Send the given-up again <0/>': 'Vazgeçilenleri yeniden gönder <0/>',
+    'Nothing to send again: it is already on its way.':
+      'Yeniden gönderilecek bir şey yok: zaten gönderilmek üzere.',
+    'Sending again: <0/>. They go out within a few minutes, with the same <1/>, and are retried as usual.':
+      'Yeniden gönderiliyor: <0/>. Birkaç dakika içinde aynı <1/> ile gider ve her zamanki gibi yeniden denenir.',
+    'The last 50 of the past 30 days. <0>Send again</0> repeats one with the same <1/>, so a receiver that ignores repeats is safe.':
+      'Son 30 günün son 50 gönderimi. <0>Yeniden gönder</0> bir gönderimi aynı <1/> ile yineler; tekrarları yok sayan bir alıcı için güvenlidir.',
+    'This webhook is off. Switch it on first; then send again.':
+      'Bu webhook kapalı. Önce açın, sonra yeniden gönderin.',
     'Signing secret': 'İmza anahtarı',
     'Verify it now': 'Şimdi doğrulayın',
     'Made <0/>': 'Oluşturuldu: <0/>',
