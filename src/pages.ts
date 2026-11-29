@@ -1043,7 +1043,11 @@ export function webhooksPage(
   hooks: Webhook[],
   deliveries: (Delivery & { url: string })[],
   /** What just happened: a secret to copy (new webhook or new secret), or a test's result. */
-  outcome: { secret: string; rolled?: boolean } | { test: { status: number; ms: number } } | null,
+  outcome:
+    | { secret: string; rolled?: boolean }
+    | { test: { status: number; ms: number } }
+    | { resent: { count: number; off: boolean } }
+    | null,
   error: string | null,
   fresh: boolean,
   now = 0,
@@ -1068,17 +1072,19 @@ export function webhooksPage(
             <form method="post" action="/o/${org.id}/webhooks/${h.id}/test"><button class="secondary" type="submit">Send a test</button></form>
             ${fresh ? `<form method="post" action="/o/${org.id}/webhooks/${h.id}/secret"><button class="secondary" type="submit">New secret</button></form>` : ''}
             ${h.disabled_at && fresh ? `<form method="post" action="/o/${org.id}/webhooks/${h.id}/enable"><button class="secondary" type="submit">Switch on</button></form>` : ''}
+            ${h.failed > 0 && !h.disabled_at ? `<form method="post" action="/o/${org.id}/webhooks/${h.id}/resend"><button class="secondary" type="submit">Send the given-up again <span class="count" translate="no">${String(h.failed)}</span></button></form>` : ''}
             <form method="post" action="/o/${org.id}/webhooks/${h.id}/delete"><button class="secondary" type="submit">Delete</button></form></td></tr>`,
         )
         .join('')}</tbody></table>`
     : '<p class="panel">No webhooks yet.</p>';
   const log = deliveries.length
-    ? `<table><thead><tr><th>Time</th><th>Event</th><th>Address</th><th>Result</th></tr></thead><tbody>${deliveries
+    ? `<table><thead><tr><th>Time</th><th>Event</th><th>Address</th><th>Result</th><th></th></tr></thead><tbody>${deliveries
         .map(
           (
             d,
           ) => `<tr><td>${day(d.created_at)}</td><td translate="no">${esc(d.event_type)}</td><td>${data(d.url)}</td>
-            <td>${d.status === 'delivered' ? 'Delivered' : d.status === 'failed' ? 'Gave up' : 'Retrying'}${d.last_status !== null ? ` <span translate="no">(HTTP ${String(d.last_status)}, ×${String(d.attempts)})</span>` : ''}</td></tr>`,
+            <td>${d.status === 'delivered' ? 'Delivered' : d.status === 'failed' ? 'Gave up' : 'Retrying'}${d.last_status !== null ? ` <span translate="no">(HTTP ${String(d.last_status)}, ×${String(d.attempts)})</span>` : ''}</td>
+            <td>${d.status === 'pending' ? '' : `<form method="post" action="/o/${org.id}/webhooks/deliveries/${esc(d.id)}/resend"><button class="secondary" type="submit">Send again</button></form>`}</td></tr>`,
         )
         .join('')}</tbody></table>`
     : '<p class="panel">Nothing sent yet.</p>';
@@ -1101,6 +1107,13 @@ export function webhooksPage(
           ? 'For the next 24 hours each request is signed with this secret and with the previous one, so your receiver can switch to it without missing an event.'
           : 'Keep it where your receiver can read it, like a password. Then send a test to check that your receiver accepts the signature.'
       }</p></div>`;
+  } else if (outcome && 'resent' in outcome) {
+    const { count, off } = outcome.resent;
+    shown = off
+      ? '<p class="error" role="alert">This webhook is off. Switch it on first; then send again.</p>'
+      : count === 0
+        ? '<p class="notice" role="status">Nothing to send again: it is already on its way.</p>'
+        : `<p class="notice" role="status">Sending again: <strong translate="no">${String(count)}</strong>. They go out within a few minutes, with the same <code translate="no">Emanet-Event-Id</code>, and are retried as usual.</p>`;
   } else if (outcome && 'test' in outcome) {
     const { status, ms } = outcome.test;
     shown =
@@ -1119,7 +1132,9 @@ export function webhooksPage(
      ${shown}
      ${rows}
      <h2>New webhook</h2>${form}
-     <h2>Recent deliveries</h2>${log}`,
+     <h2>Recent deliveries</h2>
+     <p class="hint">The last 50 of the past 30 days. <strong>Send again</strong> repeats one with the same <code translate="no">Emanet-Event-Id</code>, so a receiver that ignores repeats is safe.</p>
+     ${log}`,
   );
 }
 

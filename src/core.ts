@@ -433,7 +433,8 @@ export interface PartnerApi {
       | 'webhook_created'
       | 'webhook_deleted'
       | 'webhook_enabled'
-      | 'webhook_secret_rolled',
+      | 'webhook_secret_rolled'
+      | 'webhook_resent',
     what: string,
   ): Promise<Result<null>>;
   upsertCase(orgId: string, actor: string, input: CaseInput): Promise<Result<CaseView>>;

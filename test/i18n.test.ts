@@ -168,6 +168,20 @@ describe('Turkish', () => {
       .bind(crypto.randomUUID())
       .run();
     await (await request('/o/org-1/webhooks', { headers: { ...tr, Cookie: owner } })).text();
+    // Sending again: refused while off, then sent, then nothing left to send.
+    const hookId =
+      (await env.DB.prepare('SELECT id FROM webhooks LIMIT 1').first<{ id: string }>())?.id ?? '';
+    const resend = () =>
+      request(`/o/org-1/webhooks/${hookId}/resend`, {
+        method: 'POST',
+        headers: { ...tr, Cookie: owner, Origin: ORIGIN },
+      }).then((r) => r.text());
+    await resend();
+    await env.DB.prepare('UPDATE webhooks SET disabled_at = NULL').run();
+    await env.DB.prepare("UPDATE deliveries SET status = 'failed'").run();
+    await (await request('/o/org-1/webhooks', { headers: { ...tr, Cookie: owner } })).text();
+    await resend();
+    await resend();
     // Many cases at once: a mistake, the check (open, closed, unknown), and the outcome.
     const bulk = (form: Record<string, string | string[]>, path = '/o/org-1/cases/bulk') => {
       const body = new URLSearchParams();
