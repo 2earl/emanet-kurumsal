@@ -188,16 +188,19 @@ describe('what a partner sees', () => {
     expect(page).toContain('Recovery rate');
     expect(page).toContain('50 %');
     expect(page).toContain('İstanbul');
+    expect(page).toContain('Cost per vehicle in custody');
     const csv = await request('/o/org-1/reports.csv', { headers: { Cookie: member } });
     expect(csv.headers.get('Content-Disposition')).toContain('attachment');
     const body = await csv.text();
     expect(body.split('\r\n')[0]).toBe(
-      'month,added,delivered,withdrawn,expired,fees_try,days_to_custody',
+      'month,added,delivered,withdrawn,expired,fees_try,fees_per_vehicle_try,days_to_custody',
     );
     expect(body).toContain("'=cmd");
     expect(
       reportCsv({ months: [], open: 0, delivered_total: 0, recovery_rate: null, by_city: [] }),
-    ).toBe('month,added,delivered,withdrawn,expired,fees_try,days_to_custody\r\n');
+    ).toBe(
+      'month,added,delivered,withdrawn,expired,fees_try,fees_per_vehicle_try,days_to_custody\r\n',
+    );
   });
 
   it('serves invoices and timelines over the API with their scopes', async () => {

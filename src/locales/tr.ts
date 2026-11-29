@@ -905,8 +905,10 @@ export const tr: Catalog = {
     'Open cases': 'Açık dosyalar',
     'In custody, last 12 months': 'Son 12 ayda yedieminde',
     'Recovery rate': 'Bulunma oranı',
-    'Recovery rate: vehicles in custody out of all cases closed in the last 12 months (in custody, withdrawn or expired).':
-      'Bulunma oranı: son 12 ayda kapanan tüm dosyalar (yedieminde, geri çekilmiş veya süresi dolmuş) içinde yediemine ulaşanların oranı.',
+    'Recovery rate: vehicles in custody out of all cases closed in the last 12 months (in custody, withdrawn or expired). Cost per vehicle: the fees before VAT divided by the vehicles that reached custody; you pay nothing for the others.':
+      'Bulunma oranı: son 12 ayda kapanan tüm dosyalar (yedieminde, geri çekilmiş veya süresi dolmuş) içinde yediemine ulaşanların oranı. Araç başına maliyet: KDV hariç ücretlerin yediemine ulaşan araç sayısına bölümü; diğerleri için bir şey ödemezsiniz.',
+    'Cost per vehicle in custody': 'Yediemindeki araç başına maliyet',
+    'Per vehicle': 'Araç başına',
     'By month': 'Aylara göre',
     Month: 'Ay',
     'Days to custody': 'Yediemine kadar gün',

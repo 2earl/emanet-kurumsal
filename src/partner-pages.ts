@@ -173,6 +173,11 @@ export function reportPage(nav: Nav, r: Report): string {
     r.recovery_rate === null
       ? '—'
       : `<span translate="no">${(r.recovery_rate * 100).toFixed(1).replace(/\.0$/, '')} %</span>`;
+  // What one recovered vehicle cost: the fees for deliveries divided by the vehicles delivered.
+  const perVehicle = (fees: number, delivered: number) =>
+    delivered > 0 ? lira(Math.round(fees / delivered)) : '—';
+  const feesTotal = r.months.reduce((sum, m) => sum + m.fees_kurus, 0);
+  const deliveredInMonths = r.months.reduce((sum, m) => sum + m.delivered, 0);
   return layout(
     'Reports',
     { ...nav, current: 'reports' },
@@ -181,15 +186,16 @@ export function reportPage(nav: Nav, r: Report): string {
        <div><strong translate="no">${String(r.open)}</strong><span>Open cases</span></div>
        <div><strong translate="no">${String(r.delivered_total)}</strong><span>In custody, last 12 months</span></div>
        <div><strong>${rate}</strong><span>Recovery rate</span></div>
+       <div><strong>${perVehicle(feesTotal, deliveredInMonths)}</strong><span>Cost per vehicle in custody</span></div>
      </div>
-     <p class="hint">Recovery rate: vehicles in custody out of all cases closed in the last 12 months (in custody, withdrawn or expired).</p>
+     <p class="hint">Recovery rate: vehicles in custody out of all cases closed in the last 12 months (in custody, withdrawn or expired). Cost per vehicle: the fees before VAT divided by the vehicles that reached custody; you pay nothing for the others.</p>
      <h2>By month</h2>
      ${
        r.months.length
-         ? `<table><thead><tr><th>Month</th><th class="num">Added</th><th class="num">In custody</th><th class="num">Withdrawn</th><th class="num">Expired</th><th class="num">Fees</th><th class="num">Days to custody</th></tr></thead><tbody>${r.months
+         ? `<table><thead><tr><th>Month</th><th class="num">Added</th><th class="num">In custody</th><th class="num">Withdrawn</th><th class="num">Expired</th><th class="num">Fees</th><th class="num">Per vehicle</th><th class="num">Days to custody</th></tr></thead><tbody>${r.months
              .map(
                (m) =>
-                 `<tr><td translate="no">${esc(m.month)}</td><td class="num" translate="no">${String(m.added)}</td><td class="num" translate="no">${String(m.delivered)}</td><td class="num" translate="no">${String(m.withdrawn)}</td><td class="num" translate="no">${String(m.expired)}</td><td class="num">${lira(m.fees_kurus)}</td><td class="num" translate="no">${m.days_to_custody === null ? '—' : String(m.days_to_custody)}</td></tr>`,
+                 `<tr><td translate="no">${esc(m.month)}</td><td class="num" translate="no">${String(m.added)}</td><td class="num" translate="no">${String(m.delivered)}</td><td class="num" translate="no">${String(m.withdrawn)}</td><td class="num" translate="no">${String(m.expired)}</td><td class="num">${lira(m.fees_kurus)}</td><td class="num">${perVehicle(m.fees_kurus, m.delivered)}</td><td class="num" translate="no">${m.days_to_custody === null ? '—' : String(m.days_to_custody)}</td></tr>`,
              )
              .join('')}</tbody></table>
            <p><a class="button secondary" href="/o/${esc(org.id)}/reports.csv">Download CSV</a></p>`
@@ -217,7 +223,16 @@ export function reportCsv(r: Report): string {
     return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
   };
   const rows = [
-    ['month', 'added', 'delivered', 'withdrawn', 'expired', 'fees_try', 'days_to_custody'],
+    [
+      'month',
+      'added',
+      'delivered',
+      'withdrawn',
+      'expired',
+      'fees_try',
+      'fees_per_vehicle_try',
+      'days_to_custody',
+    ],
     ...r.months.map((m) => [
       m.month,
       m.added,
@@ -225,6 +240,7 @@ export function reportCsv(r: Report): string {
       m.withdrawn,
       m.expired,
       (m.fees_kurus / 100).toFixed(2),
+      m.delivered > 0 ? (m.fees_kurus / m.delivered / 100).toFixed(2) : null,
       m.days_to_custody,
     ]),
   ];
