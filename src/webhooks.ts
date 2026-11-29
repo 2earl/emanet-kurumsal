@@ -635,5 +635,37 @@ export async function purgeDeliveries(env: Env, now: number): Promise<number> {
   )
     .bind(now - DELIVERY_RETENTION_DAYS * 86_400)
     .run();
+  await reportDestruction(env, 'webhook_deliveries', result.meta.changes);
   return result.meta.changes;
+}
+
+/** Cron: CSV uploads not confirmed within their hour are deleted; they hold whole cases. */
+export async function purgeUploads(env: Env, now: number): Promise<number> {
+  const result = await env.DB.prepare('DELETE FROM uploads WHERE expires_at < ?').bind(now).run();
+  await reportDestruction(env, 'csv_uploads', result.meta.changes);
+  return result.meta.changes;
+}
+
+/**
+ * Every destruction of personal data is recorded (KVKK destruction by-law, art. 7/3): the count
+ * goes to the core's register. A failure to record is logged and doesn't undo the deletion.
+ */
+async function reportDestruction(
+  env: Env,
+  kind: 'webhook_deliveries' | 'csv_uploads',
+  records: number,
+): Promise<void> {
+  if (records <= 0) return;
+  try {
+    await core(env).recordDestruction(kind, records);
+  } catch (error) {
+    console.error(
+      JSON.stringify({
+        level: 'error',
+        event: 'destruction.record_failed',
+        kind,
+        error: error instanceof Error ? error.name : 'error',
+      }),
+    );
+  }
 }

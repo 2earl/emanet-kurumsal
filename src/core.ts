@@ -423,6 +423,11 @@ export interface PartnerApi {
   /** The limits staff set for integrations. */
   limits(): Promise<Result<{ webhook_disable_after: number; max_webhooks: number }>>;
   /** Records a change to API keys or webhooks in the core's audit log. */
+  /** Records destroyed here (counts only), for the core's register of destruction. */
+  recordDestruction(
+    kind: 'webhook_deliveries' | 'csv_uploads',
+    records: number,
+  ): Promise<Result<null>>;
   recordIntegration(
     orgId: string,
     actor: string,

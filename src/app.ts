@@ -1216,12 +1216,12 @@ export function createApp(now: () => number) {
     }
     const uploadId = crypto.randomUUID();
     const at = c.get('now');
-    await c.env.DB.batch([
-      c.env.DB.prepare('DELETE FROM uploads WHERE expires_at < ?').bind(at),
-      c.env.DB.prepare(
-        'INSERT INTO uploads (id, org_id, uid, cases, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)',
-      ).bind(uploadId, org(c).orgId, uid(c), JSON.stringify(parsed.cases), at, at + 3600),
-    ]);
+    // Expired uploads are deleted (and recorded) by the cron.
+    await c.env.DB.prepare(
+      'INSERT INTO uploads (id, org_id, uid, cases, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)',
+    )
+      .bind(uploadId, org(c).orgId, uid(c), JSON.stringify(parsed.cases), at, at + 3600)
+      .run();
     return c.html(
       pages.upload(nav(c), { uploadId, count: parsed.cases.length, errors: [] }, null, null),
     );

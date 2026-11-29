@@ -1,5 +1,5 @@
 import { createApp } from './app';
-import { enqueueEvents, guardWebhooks, purgeDeliveries, sendDue } from './webhooks';
+import { enqueueEvents, guardWebhooks, purgeDeliveries, purgeUploads, sendDue } from './webhooks';
 
 /** Emanet Kurumsal at kurumsal.emanet.dev (docs/DESIGN.md §5). */
 
@@ -17,6 +17,7 @@ export default {
       ['enqueue', () => enqueueEvents(env, now())],
       ['send', () => sendDue(env, now())],
       ['purge', () => purgeDeliveries(env, now())],
+      ['uploads', () => purgeUploads(env, now())],
     ];
     ctx.waitUntil(
       (async () => {

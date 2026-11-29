@@ -214,6 +214,8 @@ describe('the delivery log', () => {
 
     expect(await purgeDeliveries(env, at + 29 * 86_400)).toBe(0);
     expect(await purgeDeliveries(env, at + 31 * 86_400)).toBe(2);
+    // Recorded in the core's register of destruction, counts only.
+    expect(await coreHooks().testDestroyed()).toEqual([['webhook_deliveries', 2]]);
   });
 });
 
@@ -444,5 +446,22 @@ describe('sending again', () => {
       count: 0,
       off: true,
     });
+  });
+});
+
+describe('CSV uploads not confirmed', () => {
+  it('are deleted by the cron after their hour, and recorded', async () => {
+    const { purgeUploads } = await import('../src/webhooks');
+    const at = now();
+    await env.DB.prepare(
+      `INSERT INTO uploads (id, org_id, uid, cases, created_at, expires_at) VALUES
+       ('u-1', 'org-1', 'member-1', '[]', ?, ?), ('u-2', 'org-1', 'member-1', '[]', ?, ?)`,
+    )
+      .bind(at - 7200, at - 3600, at, at + 3600)
+      .run();
+    expect(await purgeUploads(env, at)).toBe(1);
+    expect(await coreHooks().testDestroyed()).toEqual([['csv_uploads', 1]]);
+    expect(await purgeUploads(env, at)).toBe(0);
+    await env.DB.prepare('DELETE FROM uploads').run();
   });
 });
