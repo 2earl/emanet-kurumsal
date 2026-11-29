@@ -55,9 +55,11 @@ describe('Turkish', () => {
       expect(response.headers.get('Content-Language')).toBe('tr');
     }
     // Pages that only appear after an action.
-    await post('/o/org-1/keys', owner, { name: 'x', scopes: 'cases:read', expires: 'never' }).then(
-      (r) => r.text(),
-    );
+    await post('/o/org-1/keys', owner, {
+      name: 'x',
+      scopes: 'emanet:cases.read',
+      kind: 'secret',
+    }).then((r) => r.text());
     const keyCreated = await request('/o/org-1/keys', {
       method: 'POST',
       headers: {
@@ -66,7 +68,7 @@ describe('Turkish', () => {
         Origin: ORIGIN,
         'Content-Type': 'application/x-www-form-urlencoded',
       },
-      body: 'name=y&scopes=cases%3Aread&expires=90',
+      body: 'name=y&scopes=emanet%3Acases.read&kind=secret',
     });
     await keyCreated.text();
     const hookCreated = await request('/o/org-1/webhooks', {

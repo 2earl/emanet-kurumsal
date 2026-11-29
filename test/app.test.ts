@@ -281,38 +281,119 @@ describe('pages', () => {
   });
 });
 
-describe('API keys', () => {
-  it('needs an owner or admin with a fresh second factor, and shows the key once', async () => {
+describe('API keys (login service accounts)', () => {
+  it('needs an owner or admin with a fresh second factor, and shows a secret once', async () => {
     const owner = await signIn('owner-1');
     expect(await (await request('/o/org-1/keys', { headers: { Cookie: owner } })).text()).toContain(
       'Verify it now',
     );
-    expect((await post('/o/org-1/keys', owner, { name: 'x', scopes: 'cases:read' })).status).toBe(
-      303,
-    );
+    expect(
+      (
+        await post('/o/org-1/keys', owner, {
+          name: 'x',
+          scopes: 'emanet:cases.read',
+          kind: 'secret',
+        })
+      ).status,
+    ).toBe(303);
 
     const fresh = await signIn('owner-1!aal2');
     const created = await post('/o/org-1/keys', fresh, {
       name: 'Core banking',
-      scopes: ['cases:read', 'cases:write'],
-      expires: '90',
+      scopes: ['emanet:cases.read', 'emanet:cases.write'],
+      kind: 'secret',
     });
+    expect(created.status).toBe(200);
     const html = await created.text();
-    const key = /emk_[A-Za-z0-9_-]{8}_[A-Za-z0-9_-]{43}/.exec(html)?.[0] ?? '';
-    expect(key).not.toBe('');
+    const secret = /2earl_sa_[0-9a-f]{32}/.exec(html)?.[0] ?? '';
+    const clientId = /sa_[0-9a-f]{16}/.exec(html)?.[0] ?? '';
+    expect(secret).not.toBe('');
+    expect(clientId).not.toBe('');
     // Who made it is in the core's audit log.
     expect((await coreHooks().testIntegrations()).at(-1)?.slice(0, 3)).toEqual([
       'org-1',
       'owner-1',
       'key_created',
     ]);
-    const stored = await env.DB.prepare('SELECT hash FROM api_keys WHERE name = ?')
-      .bind('Core banking')
-      .first<{ hash: string }>();
-    expect(stored?.hash).not.toContain(key.slice(13));
+    const later = await (await request('/o/org-1/keys', { headers: { Cookie: fresh } })).text();
+    expect(later).toContain(clientId);
+    expect(later).toContain('Core banking');
+    expect(later).not.toContain(secret);
+  });
+
+  it('takes a public key, rotates by adding and removing, switches off and deletes', async () => {
+    const fresh = await signIn('owner-1!aal2');
+    const made = await post('/o/org-1/keys', fresh, {
+      name: 'ERP',
+      scopes: 'emanet:cases.read',
+      kind: 'public_key',
+      key: '-----BEGIN PUBLIC KEY-----\nMFkw…\n-----END PUBLIC KEY-----',
+      networks: '203.0.113.0/24',
+    });
+    const html = await made.text();
+    expect(html).not.toContain('2earl_sa_');
+    const id = /sa_[0-9a-f]{16}/.exec(html)?.[0] ?? '';
+    expect(html).toContain('203.0.113.0/24');
+
+    const added = await post(`/o/org-1/keys/${id}/credentials`, fresh, {
+      kind: 'federated',
+      issuer: 'https://token.actions.githubusercontent.com',
+      subject: 'repo:bank/erp:ref:refs/heads/main',
+    });
+    expect(added.status).toBe(200);
+    const page = await added.text();
+    expect(page).toContain('repo:bank/erp:ref:refs/heads/main');
+    const creds = [...page.matchAll(/credentials\/(sac_[0-9a-f]{16})\/remove/g)].map((m) => m[1]);
+    expect(creds).toHaveLength(2);
+    expect(
+      (await post(`/o/org-1/keys/${id}/credentials/${creds[0] ?? ''}/remove`, fresh, {})).status,
+    ).toBe(303);
+    // The last way to sign in stays: login refuses, and the page says why.
+    const last = await (await request('/o/org-1/keys', { headers: { Cookie: fresh } })).text();
+    expect(last).not.toContain('/remove');
+
+    expect((await post(`/o/org-1/keys/${id}/disable`, fresh, {})).status).toBe(303);
+    expect(await (await request('/o/org-1/keys', { headers: { Cookie: fresh } })).text()).toContain(
+      'Switch on',
+    );
+    expect((await post(`/o/org-1/keys/${id}/delete`, fresh, {})).status).toBe(303);
     expect(
       await (await request('/o/org-1/keys', { headers: { Cookie: fresh } })).text(),
-    ).not.toContain(key);
+    ).not.toContain(id);
+    const actions = (await coreHooks().testIntegrations()).map((r) => r[2]);
+    expect(actions).toEqual(expect.arrayContaining(['key_created', 'key_changed', 'key_revoked']));
+  });
+
+  it('shows login’s refusal in words', async () => {
+    const fresh = await signIn('owner-1!aal2');
+    const bad = await post('/o/org-1/keys', fresh, {
+      name: 'x',
+      scopes: 'emanet:cases.read',
+      kind: 'public_key',
+      key: 'not a key',
+    });
+    expect(bad.status).toBe(422);
+    expect(await bad.text()).toContain('That isn’t a public key we can read.');
+    const nets = await post('/o/org-1/keys', fresh, {
+      name: 'x',
+      scopes: 'emanet:cases.read',
+      kind: 'secret',
+      networks: 'everywhere',
+    });
+    expect(await nets.text()).toContain('Write networks as CIDR ranges');
+  });
+
+  it('tells a person login doesn’t let manage keys why the list is empty', async () => {
+    // An auditor given integrations in Emanet, but not an owner or admin on login.
+    const authz = env.AUTHZ as unknown as {
+      testGive(uid: string, orgId: string, permissions: string[]): Promise<void>;
+    };
+    await authz.testGive('auditor-1', 'org-1', ['emanet:integrations.manage']);
+    const auditor = await signIn('auditor-1');
+    const page = await request('/o/org-1/keys', { headers: { Cookie: auditor } });
+    expect(page.status).toBe(200);
+    expect(await page.text()).toContain('Only an owner or admin of this organization');
+    await authz.testGive('auditor-1', 'org-1', []);
   });
 });
 

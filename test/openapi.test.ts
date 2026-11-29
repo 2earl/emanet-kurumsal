@@ -17,7 +17,7 @@ type Doc = {
 };
 
 describe('the OpenAPI document', () => {
-  const doc = openapi('https://kurumsal.test') as unknown as Doc;
+  const doc = openapi('https://kurumsal.test', 'https://login.test') as unknown as Doc;
   const routes = createApi(() => 0)
     .routes.filter((r) => r.method !== 'ALL')
     .map((r) => `${r.method} ${r.path}`)
@@ -55,7 +55,8 @@ describe('the OpenAPI document', () => {
   it('lists each error once, with a status the API uses', () => {
     const codes = ERRORS.map((e) => e.code);
     expect(new Set(codes).size).toBe(codes.length);
-    for (const e of ERRORS) expect([400, 401, 403, 404, 409, 422, 429], e.code).toContain(e.status);
+    for (const e of ERRORS)
+      expect([400, 401, 403, 404, 409, 422, 429, 503], e.code).toContain(e.status);
   });
 
   it('is served as JSON and as YAML, readable from other origins', async () => {

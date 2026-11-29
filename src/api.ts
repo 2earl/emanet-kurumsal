@@ -1,17 +1,17 @@
 import { Hono, type Context } from 'hono';
 import { CASE_STATUSES, core, type CaseStatus, type Result } from './core';
-import { authenticate, type KeyScope } from './keys';
-import { managesIntegrations } from './webhooks';
+import { authenticate, type ApiScope } from './keys';
 
 /**
- * The creditors' API at /api/v1 (docs/API.md). Authenticated by an API key; every call acts for
- * the key's organization only. JSON in and out; errors are `{ "error": code, "detail"?: text }`.
+ * The creditors' API at /api/v1 (docs/API.md). Authenticated by a login.2earl.com token issued to
+ * one of the organization's service accounts (src/keys.ts); every call acts for that organization
+ * only. JSON in and out; errors are `{ "error": code, "detail"?: text }`.
  * `external_ref` is the idempotency key: sending the same case again updates it.
  */
 
 type ApiEnv = {
   Bindings: Env;
-  Variables: { orgId: string; keyId: string; scopes: KeyScope[]; now: number };
+  Variables: { orgId: string; keyId: string; scopes: ApiScope[]; now: number };
 };
 type ApiContext = Context<ApiEnv>;
 
@@ -69,29 +69,40 @@ export function createApi(now: () => number) {
     c.set('now', now());
     c.header('Cache-Control', 'no-store');
     c.header('X-Robots-Tag', 'noindex, nofollow');
-    const key = await authenticate(c.env, c.req.header('Authorization'), c.get('now'));
+    let key: Awaited<ReturnType<typeof authenticate>>;
+    try {
+      key = await authenticate(c.env, c.req.header('Authorization'));
+    } catch (error) {
+      console.error('token check failed', error instanceof Error ? error.name : 'error');
+      c.header('Retry-After', '5');
+      return c.json({ error: 'auth_unavailable' }, 503);
+    }
     if (!key) {
-      // Wrong keys are counted per address (right ones per key, below), so an address trying keys
-      // is slowed without touching other integrations behind the same address.
+      // Wrong tokens are counted per address (right ones per account, below), so an address trying
+      // tokens is slowed without touching other integrations behind the same address.
       const ip = c.req.header('CF-Connecting-IP') ?? 'unknown';
       const attempts = await c.env.API_RATE_LIMITER.limit({ key: `badkey:${ip}` });
       if (!attempts.success) {
         c.header('Retry-After', '60');
         return c.json({ error: 'rate_limited' }, 429);
       }
-      c.header('WWW-Authenticate', 'Bearer realm="emanet-kurumsal"');
+      c.header('WWW-Authenticate', 'Bearer realm="emanet-kurumsal", error="invalid_token"');
       return c.json(
-        { error: 'invalid_key', detail: 'Send a valid API key as a Bearer token.' },
+        {
+          error: 'invalid_token',
+          detail:
+            'Send an access token from login.2earl.com for one of your service accounts as a Bearer token.',
+        },
         401,
       );
     }
-    const { success } = await c.env.API_RATE_LIMITER.limit({ key: key.keyId });
+    const { success } = await c.env.API_RATE_LIMITER.limit({ key: key.accountId });
     if (!success) {
       c.header('Retry-After', '60');
       return c.json({ error: 'rate_limited' }, 429);
     }
     // As on the pages: a key works only while its organization is an active partner. A suspended
-    // company, or one whose organization was deleted, reads nothing more through an old key.
+    // company, or one whose organization was deleted, reads nothing more.
     const partner = await core(c.env).partner(key.orgId);
     if (!partner.ok || partner.value.status !== 'active') {
       return c.json(
@@ -99,33 +110,21 @@ export function createApi(now: () => number) {
         403,
       );
     }
-    // A key acts for the person who made it: it stops working the moment they leave the
-    // organization or stop managing its integrations (read live from login, like a page).
-    if (!(await managesIntegrations(c.env, key.orgId, key.createdBy))) {
-      return c.json(
-        {
-          error: 'key_owner_left',
-          detail:
-            'The person who made this key no longer manages integrations in this organization. Make a new key.',
-        },
-        403,
-      );
-    }
     c.set('orgId', key.orgId);
-    c.set('keyId', key.keyId);
+    c.set('keyId', key.accountId);
     c.set('scopes', key.scopes);
     await next();
   });
 
-  const allowed = (c: ApiContext, scope: KeyScope) =>
+  const allowed = (c: ApiContext, scope: ApiScope) =>
     c.get('scopes').includes(scope)
       ? null
-      : c.json({ error: 'insufficient_scope', detail: `This key lacks ${scope}.` }, 403);
+      : c.json({ error: 'insufficient_scope', detail: `This token lacks ${scope}.` }, 403);
 
-  const actor = (c: ApiContext) => `apikey:${c.get('keyId')}`;
+  const actor = (c: ApiContext) => `service_account:${c.get('keyId')}`;
 
   api.get('/schema', async (c) => {
-    const denied = allowed(c, 'cases:read');
+    const denied = allowed(c, 'emanet:cases.read');
     if (denied) return denied;
     const [caseFields, vehicleFields, placeFields] = await Promise.all([
       core(c.env).schema(c.get('orgId'), 'case'),
@@ -143,7 +142,7 @@ export function createApi(now: () => number) {
   });
 
   api.post('/cases', async (c) => {
-    const denied = allowed(c, 'cases:write');
+    const denied = allowed(c, 'emanet:cases.write');
     if (denied) return denied;
     const body = await readJson(c);
     if (!body.ok || !isObject(body.value)) return c.json({ error: 'invalid_json' }, 400);
@@ -156,7 +155,7 @@ export function createApi(now: () => number) {
   });
 
   api.get('/cases', async (c) => {
-    const denied = allowed(c, 'cases:read');
+    const denied = allowed(c, 'emanet:cases.read');
     if (denied) return denied;
     const status = c.req.query('status');
     if (status !== undefined && !CASE_STATUSES.includes(status as CaseStatus)) {
@@ -177,31 +176,31 @@ export function createApi(now: () => number) {
   });
 
   api.get('/cases/:id', async (c) => {
-    const denied = allowed(c, 'cases:read');
+    const denied = allowed(c, 'emanet:cases.read');
     if (denied) return denied;
     return reply(c, await core(c.env).getCase(c.get('orgId'), c.req.param('id')));
   });
 
   api.get('/cases/:id/timeline', async (c) => {
-    const denied = allowed(c, 'cases:read');
+    const denied = allowed(c, 'emanet:cases.read');
     if (denied) return denied;
     return reply(c, await core(c.env).caseTimeline(c.get('orgId'), c.req.param('id')));
   });
 
   api.get('/invoices', async (c) => {
-    const denied = allowed(c, 'invoices:read');
+    const denied = allowed(c, 'emanet:invoices.read');
     if (denied) return denied;
     return reply(c, await core(c.env).invoices(c.get('orgId')));
   });
 
   api.get('/invoices/:id', async (c) => {
-    const denied = allowed(c, 'invoices:read');
+    const denied = allowed(c, 'emanet:invoices.read');
     if (denied) return denied;
     return reply(c, await core(c.env).invoice(c.get('orgId'), c.req.param('id')));
   });
 
   api.post('/cases/:id/withdraw', async (c) => {
-    const denied = allowed(c, 'cases:write');
+    const denied = allowed(c, 'emanet:cases.write');
     if (denied) return denied;
     const body = await readJson(c);
     if (!body.ok || !isObject(body.value) || typeof body.value.reason !== 'string') {
@@ -219,7 +218,7 @@ export function createApi(now: () => number) {
   });
 
   api.post('/cases/confirm', async (c) => {
-    const denied = allowed(c, 'cases:write');
+    const denied = allowed(c, 'emanet:cases.write');
     if (denied) return denied;
     const body = await readJson(c);
     const ids = body.ok && isObject(body.value) ? body.value.case_ids : undefined;
@@ -230,7 +229,7 @@ export function createApi(now: () => number) {
   });
 
   api.get('/events', async (c) => {
-    const denied = allowed(c, 'events:read');
+    const denied = allowed(c, 'emanet:events.read');
     if (denied) return denied;
     const limit = Number(c.req.query('limit') ?? '100') || 100;
     return reply(c, await core(c.env).events(c.get('orgId'), c.req.query('cursor') ?? null, limit));

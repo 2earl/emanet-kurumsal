@@ -53,7 +53,13 @@ import {
   pickLocale,
   withLocale,
 } from './i18n';
-import { KeyError, createKey, listKeys, revokeKey } from './keys';
+import {
+  API_SCOPES,
+  credentialFromForm,
+  networksFromForm,
+  serviceAccounts,
+  type Actor,
+} from './keys';
 import { registerOnboarding } from './onboarding';
 import {
   caseExtras,
@@ -406,18 +412,18 @@ export function createApp(now: () => number) {
     return c.redirect('/?requested=1', 303);
   });
 
-  app.get('/docs/api', (c) => c.html(apiDocs(c.env.SITE_ORIGIN)));
+  app.get('/docs/api', (c) => c.html(apiDocs(c.env.SITE_ORIGIN, c.env.AUTHORIZATION_SERVER)));
 
   // The same reference for machines: import it into Postman, Insomnia or a code generator.
   // Public and readable from other origins, like the page; it describes the API, not anyone's data.
   app.get('/docs/openapi.json', (c) => {
-    const response = c.json(openapi(c.env.SITE_ORIGIN));
+    const response = c.json(openapi(c.env.SITE_ORIGIN, c.env.AUTHORIZATION_SERVER));
     response.headers.set('Cache-Control', 'public, max-age=300');
     response.headers.set('Access-Control-Allow-Origin', '*');
     return response;
   });
   app.get('/docs/openapi.yaml', (c) => {
-    const response = c.text(toYaml(openapi(c.env.SITE_ORIGIN)));
+    const response = c.text(toYaml(openapi(c.env.SITE_ORIGIN, c.env.AUTHORIZATION_SERVER)));
     response.headers.set('Content-Type', 'application/yaml; charset=utf-8');
     response.headers.set('Cache-Control', 'public, max-age=300');
     response.headers.set('Access-Control-Allow-Origin', '*');
@@ -1161,48 +1167,113 @@ export function createApp(now: () => number) {
     return session !== null && hasFreshSecondFactor(session, c.get('now'));
   };
 
+  /** The person acting, for login: who, and when they last confirmed a second factor. */
+  const actor = (c: AppContext): Actor => ({
+    userId: uid(c),
+    aal2At: c.get('session')?.aal2At ?? null,
+  });
+  /** The keys page, with what just happened. */
+  const keysView = async (c: AppContext, outcome: pages.KeysOutcome | null, status = 200) => {
+    const listed = await serviceAccounts(c.env).list({ orgId: org(c).orgId, actor: actor(c) });
+    return c.html(
+      pages.keysPage(nav(c), {
+        keys: listed.ok ? listed.accounts : null,
+        refusal: listed.ok ? null : listed.reason,
+        fresh: fresh(c),
+        tokenEndpoint: `${c.env.AUTHORIZATION_SERVER}/oauth/token`,
+        resource: c.env.SITE_ORIGIN,
+        outcome,
+      }),
+      status as 200,
+    );
+  };
+  /** A change login refused: the page again, with why. */
+  const refusedKeys = (c: AppContext, reason: string) =>
+    keysView(c, { error: reason }, reason === 'login_unavailable' ? 503 : 422);
+
   app.get('/o/:org/keys', async (c) => {
     if (!integrations(c)) return forbidden(c);
-    return c.html(
-      pages.keysPage(nav(c), await listKeys(c.env, org(c).orgId), null, null, fresh(c)),
-    );
+    return keysView(c, null);
   });
 
   app.post('/o/:org/keys', async (c) => {
     if (!integrations(c)) return forbidden(c);
     if (!fresh(c)) return c.redirect(`/o/${org(c).orgId}/keys`, 303);
     const form = await c.req.parseBody({ all: true });
-    const expires = text(form.expires);
-    try {
-      const created = await createKey(
-        c.env,
-        {
-          orgId: org(c).orgId,
-          name: text(form.name),
-          scopes: list(form.scopes),
-          uid: uid(c),
-          expiresInDays: expires === 'never' ? null : Number(expires) || 90,
-        },
-        c.get('now'),
-      );
-      await recordIntegration(c, 'key_created', created.id);
-      return c.html(
-        pages.keysPage(nav(c), await listKeys(c.env, org(c).orgId), created, null, true),
-      );
-    } catch (error) {
-      if (!(error instanceof KeyError)) throw error;
-      return c.html(
-        pages.keysPage(nav(c), await listKeys(c.env, org(c).orgId), null, error.message, true),
-        422,
-      );
-    }
+    const credential = credentialFromForm(form);
+    if (!credential) return refusedKeys(c, 'invalid_credential');
+    const scopes = API_SCOPES.filter((s) => list(form.scopes).includes(s));
+    const created = await serviceAccounts(c.env).create({
+      orgId: org(c).orgId,
+      actor: actor(c),
+      name: text(form.name).slice(0, 60),
+      scopes,
+      credential,
+      networks: networksFromForm(form.networks),
+    });
+    if (!created.ok) return refusedKeys(c, created.reason);
+    await recordIntegration(c, 'key_created', created.account.id);
+    return keysView(c, {
+      created: { clientId: created.account.clientId, secret: created.secret },
+    });
   });
 
-  app.post('/o/:org/keys/:id/revoke', async (c) => {
+  app.post('/o/:org/keys/:id/credentials', async (c) => {
     if (!integrations(c)) return forbidden(c);
-    if (await revokeKey(c.env, org(c).orgId, c.req.param('id'), c.get('now'))) {
-      await recordIntegration(c, 'key_revoked', c.req.param('id'));
-    }
+    if (!fresh(c)) return c.redirect(`/o/${org(c).orgId}/keys`, 303);
+    const credential = credentialFromForm(await c.req.parseBody({ all: true }));
+    if (!credential) return refusedKeys(c, 'invalid_credential');
+    const added = await serviceAccounts(c.env).addCredential({
+      orgId: org(c).orgId,
+      actor: actor(c),
+      accountId: c.req.param('id'),
+      credential,
+    });
+    if (!added.ok) return refusedKeys(c, added.reason);
+    await recordIntegration(c, 'key_changed', added.account.id);
+    return keysView(c, {
+      added: { clientId: added.account.clientId, secret: added.secret },
+    });
+  });
+
+  app.post('/o/:org/keys/:id/credentials/:cred/remove', async (c) => {
+    if (!integrations(c)) return forbidden(c);
+    if (!fresh(c)) return c.redirect(`/o/${org(c).orgId}/keys`, 303);
+    const removed = await serviceAccounts(c.env).removeCredential({
+      orgId: org(c).orgId,
+      actor: actor(c),
+      accountId: c.req.param('id'),
+      credentialId: c.req.param('cred'),
+    });
+    if (!removed.ok) return refusedKeys(c, removed.reason);
+    await recordIntegration(c, 'key_changed', c.req.param('id'));
+    return c.redirect(`/o/${org(c).orgId}/keys`, 303);
+  });
+
+  app.post('/o/:org/keys/:id/:action{disable|enable}', async (c) => {
+    if (!integrations(c)) return forbidden(c);
+    if (!fresh(c)) return c.redirect(`/o/${org(c).orgId}/keys`, 303);
+    const updated = await serviceAccounts(c.env).update({
+      orgId: org(c).orgId,
+      actor: actor(c),
+      accountId: c.req.param('id'),
+      status: c.req.param('action') === 'disable' ? 'disabled' : 'active',
+    });
+    if (!updated.ok) return refusedKeys(c, updated.reason);
+    await recordIntegration(c, 'key_changed', c.req.param('id'));
+    return c.redirect(`/o/${org(c).orgId}/keys`, 303);
+  });
+
+  app.post('/o/:org/keys/:id/delete', async (c) => {
+    if (!integrations(c)) return forbidden(c);
+    if (!fresh(c)) return c.redirect(`/o/${org(c).orgId}/keys`, 303);
+    const removed = await serviceAccounts(c.env).remove({
+      orgId: org(c).orgId,
+      actor: actor(c),
+      accountId: c.req.param('id'),
+    });
+    if (!removed.ok) return refusedKeys(c, removed.reason);
+    await recordIntegration(c, 'key_revoked', c.req.param('id'));
     return c.redirect(`/o/${org(c).orgId}/keys`, 303);
   });
 
