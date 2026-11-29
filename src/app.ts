@@ -29,7 +29,7 @@ import {
   type Province,
   PLACE_KINDS,
 } from './core';
-import { MAX_BYTES, parseCases, parseDate, templateCsv, typedValue } from './csv';
+import { MAX_BYTES, parseCases, parseDate, referencesFrom, templateCsv, typedValue } from './csv';
 import {
   CAPTCHA_CSP,
   SECURITY_HEADERS,
@@ -581,15 +581,15 @@ export function createApp(now: () => number) {
     );
 
   app.get('/o/:org', async (c) => {
-    const [counts, recent, active] = await Promise.all([
+    const soon = c.get('now') + 3 * 86_400;
+    const [counts, recent, ending] = await Promise.all([
       core(c.env).counts(org(c).orgId),
       core(c.env).listCases(org(c).orgId, { limit: 10 }),
-      core(c.env).listCases(org(c).orgId, { status: 'active', limit: 200 }),
+      // Open cases (with agents or waiting for staff) whose confirmation runs out soon.
+      core(c.env).listCases(org(c).orgId, { expiringBefore: soon, limit: 200 }),
     ]);
-    if (!counts.ok || !recent.ok || !active.ok) throw new Error('core unavailable');
-    const soon = c.get('now') + 3 * 86_400;
-    const expiring = active.value.cases
-      .filter((x) => x.expires_at <= soon)
+    if (!counts.ok || !recent.ok || !ending.ok) throw new Error('core unavailable');
+    const expiring = [...ending.value.cases]
       .sort((a, b) => a.expires_at - b.expires_at)
       .slice(0, 50);
     // Most recent first on the overview.
@@ -625,13 +625,30 @@ export function createApp(now: () => number) {
     return c.redirect(to, 303);
   });
 
-  app.get('/o/:org/cases', async (c) => {
+  /** ?status= as the list and its CSV read it: a status, or expiring (open, ends within 7 days). */
+  const caseFilter = (c: AppContext) => {
     const status = c.req.query('status');
-    const filter = CASE_STATUSES.includes(status as CaseStatus) ? (status as CaseStatus) : null;
+    const filter: CaseStatus | 'expiring' | null =
+      status === 'expiring'
+        ? 'expiring'
+        : CASE_STATUSES.includes(status as CaseStatus)
+          ? (status as CaseStatus)
+          : null;
+    const query =
+      filter === 'expiring'
+        ? { expiringBefore: c.get('now') + 7 * 86_400 }
+        : filter
+          ? { status: filter }
+          : {};
+    return { filter, query };
+  };
+
+  app.get('/o/:org/cases', async (c) => {
+    const { filter, query } = caseFilter(c);
     const cursor = c.req.query('cursor');
     const search = (c.req.query('q') ?? '').trim().slice(0, 60);
     const result = await core(c.env).listCases(org(c).orgId, {
-      ...(filter ? { status: filter } : {}),
+      ...query,
       ...(cursor ? { cursor } : {}),
       ...(search ? { search } : {}),
       newest: true,
@@ -655,15 +672,14 @@ export function createApp(now: () => number) {
 
   /** The cases list as a file: the same status filter and search, every page of it. */
   app.get('/o/:org/cases.csv', async (c) => {
-    const status = c.req.query('status');
-    const filter = CASE_STATUSES.includes(status as CaseStatus) ? (status as CaseStatus) : null;
+    const { query } = caseFilter(c);
     const search = (c.req.query('q') ?? '').trim().slice(0, 60);
     const all: CaseView[] = [];
     let cursor: string | null = null;
     // 200 a page, 50 pages: ten thousand cases is more than a spreadsheet is read for.
     for (let page = 0; page < 50; page++) {
       const result = await core(c.env).listCases(org(c).orgId, {
-        ...(filter ? { status: filter } : {}),
+        ...query,
         ...(search ? { search } : {}),
         ...(cursor ? { cursor } : {}),
         newest: true,
@@ -781,6 +797,100 @@ export function createApp(now: () => number) {
         result.error === 'duplicate_case' ? 409 : 422,
       );
     return c.redirect(`/o/${org(c).orgId}/cases/${result.value.id}?saved=1`, 303);
+  });
+
+  // ---- Many cases at once, by their references ----------------------------------------------
+
+  const bulkAction = (value: unknown): 'confirm' | 'withdraw' =>
+    value === 'withdraw' ? 'withdraw' : 'confirm';
+
+  app.get('/o/:org/cases/bulk', (c) => {
+    if (!may(c, 'emanet:cases.write')) return forbidden(c);
+    return c.html(
+      pages.bulkCases(nav(c), {
+        step: 'form',
+        error: null,
+        refs: '',
+        action: 'confirm',
+        reason: '',
+      }),
+    );
+  });
+
+  // The check: which references are this partner's open cases. Nothing changes yet.
+  app.post('/o/:org/cases/bulk', async (c) => {
+    if (!may(c, 'emanet:cases.write')) return forbidden(c);
+    const form = await c.req.parseBody();
+    const action = bulkAction(form.action);
+    const reason = text(form.reason).slice(0, 200);
+    const pasted = text(form.refs).slice(0, 200_000);
+    const again = (error: string) =>
+      c.html(pages.bulkCases(nav(c), { step: 'form', error, refs: pasted, action, reason }), 422);
+    if (action === 'withdraw' && !reason) return again('Give a reason for withdrawing.');
+    const file = form.file;
+    if (file instanceof File && file.size > MAX_BYTES)
+      return again('The file is larger than 2 MB. Split it.');
+    const source =
+      file instanceof File && file.size > 0 ? `${await file.text()}\n${pasted}` : pasted;
+    const { refs, error } = referencesFrom(source);
+    if (error) return again(error);
+    if (refs.length === 0) return again('Paste at least one reference, or choose a file.');
+    const found = await core(c.env).casesByRefs(org(c).orgId, refs);
+    if (!found.ok) return again(errorText(found.error));
+    const byRef = new Map(found.value.map((x) => [x.external_ref, x]));
+    const isOpen = (status: CaseStatus) => status === 'active' || status === 'pending_identity';
+    return c.html(
+      pages.bulkCases(nav(c), {
+        step: 'check',
+        action,
+        reason,
+        open: found.value.filter((x) => isOpen(x.status)),
+        closed: found.value.filter((x) => !isOpen(x.status)),
+        missing: refs.filter((r) => !byRef.has(r)),
+        limit: pages.BULK_WITHDRAW_LIMIT,
+      }),
+    );
+  });
+
+  // Doing it. The core acts only on this partner's open cases, whatever the form says.
+  app.post('/o/:org/cases/bulk/apply', async (c) => {
+    if (!may(c, 'emanet:cases.write')) return forbidden(c);
+    const form = await c.req.parseBody({ all: true });
+    const action = bulkAction(form.action);
+    const reason = text(form.reason).slice(0, 200);
+    const ids = list(form.case_ids).slice(0, 2000);
+    const refs = list(form.case_refs);
+    const refOf = (i: number) => refs[i] ?? ids[i] ?? '';
+    if (ids.length === 0) return c.redirect(`/o/${org(c).orgId}/cases/bulk`, 303);
+    const failed: { ref: string; error: string }[] = [];
+    let done = 0;
+    if (action === 'confirm') {
+      for (let i = 0; i < ids.length; i += 1000) {
+        const result = await core(c.env).confirmCases(org(c).orgId, uid(c), ids.slice(i, i + 1000));
+        if (result.ok) done += result.value.confirmed;
+        else
+          failed.push({
+            ref: `${String(ids.slice(i, i + 1000).length)} cases`,
+            error: errorText(result.error),
+          });
+      }
+    } else {
+      if (!reason) return c.redirect(`/o/${org(c).orgId}/cases/bulk`, 303);
+      const chosen = ids.slice(0, pages.BULK_WITHDRAW_LIMIT);
+      // A few at a time: each is its own change in the core, with its own record.
+      for (let i = 0; i < chosen.length; i += 10) {
+        const results = await Promise.all(
+          chosen
+            .slice(i, i + 10)
+            .map((id) => core(c.env).withdrawCase(org(c).orgId, uid(c), id, reason)),
+        );
+        results.forEach((result, j) => {
+          if (result.ok) done++;
+          else failed.push({ ref: refOf(i + j), error: errorText(result.error) });
+        });
+      }
+    }
+    return c.html(pages.bulkCases(nav(c), { step: 'done', action, done, failed }));
   });
 
   app.get('/o/:org/cases/:id', async (c) => {

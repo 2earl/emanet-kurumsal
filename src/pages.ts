@@ -5,6 +5,7 @@ import { PLACE_KINDS } from './core';
 import { card, facts, pageHead, split, stat, stats, tabs, wrapTables } from './dash';
 import { icon, scene, type IconName } from './icons';
 import { currentLocale, languageSwitcher } from './i18n';
+import { dateText, dateTimeText, isoTurkey } from './dates';
 import { API_SCOPES, FEDERATION_PRESETS, READ_SCOPES, type Credential, type Key } from './keys';
 import { EVENT_TYPES, type Delivery, type Webhook } from './webhooks';
 
@@ -75,15 +76,14 @@ export const status = (value: CaseStatus) =>
 export const lira = (kurus: number) =>
   `<span translate="no">₺${(kurus / 100).toLocaleString(currentLocale() === 'tr' ? 'tr-TR' : 'en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>`;
 
-/** Turkey's time (UTC+3 all year): what a date means to the people using Emanet. */
-const turkey = (unix: number) => new Date((unix + 3 * 3600) * 1000).toISOString();
-
+/** A date, and a date with its time, in Turkey's time and the page's language (src/dates.ts). */
 export const day = (unix: number | null) =>
-  unix === null ? '—' : `<time translate="no">${turkey(unix).slice(0, 10)}</time>`;
+  unix === null
+    ? '—'
+    : `<time translate="no" datetime="${isoTurkey(unix)}">${dateText(unix)}</time>`;
 
-/** A date and time in Turkey's time. */
 export const moment = (unix: number) =>
-  `<time translate="no">${turkey(unix).slice(0, 16).replace('T', ' ')}</time>`;
+  `<time translate="no" datetime="${isoTurkey(unix)}">${dateTimeText(unix)}</time>`;
 
 const ROLE_NAME: Record<OrgRole, string> = {
   owner: 'Owner',
@@ -346,6 +346,7 @@ export function dashboard(
   const soon = card({
     title: 'Expiring within three days',
     ...(expiring.length ? { count: String(expiring.length) } : {}),
+    tools: `<a href="/o/${org.id}/cases?status=expiring">This week</a>`,
     flush: true,
     body: expiring.length
       ? canWrite
@@ -488,7 +489,8 @@ export function casesCsv(cases: CaseView[]): string {
 export function caseList(
   nav: Nav,
   cases: CaseView[],
-  filter: CaseStatus | null,
+  /** A status, or 'expiring': open cases whose confirmation runs out within a week. */
+  filter: CaseStatus | 'expiring' | null,
   next: string | null,
   search = '',
   now: number | null = null,
@@ -507,6 +509,11 @@ export function caseList(
       label: 'All',
       current: filter === null,
     },
+    {
+      href: `/o/${org.id}/cases?status=expiring${search ? `&amp;q=${encodeURIComponent(search)}` : ''}`,
+      label: 'Expiring this week',
+      current: filter === 'expiring',
+    },
     ...(['active', 'pending_identity', 'delivered', 'expired', 'withdrawn'] as const).map((st) => ({
       href: `/o/${org.id}/cases?status=${st}${search ? `&amp;q=${encodeURIComponent(search)}` : ''}`,
       label: STATUS_LABEL[st],
@@ -524,9 +531,11 @@ export function caseList(
     </form>`;
   const empty = search
     ? 'No case matches. Check the plate or the reference; the search looks for an exact match.'
-    : filter
-      ? 'No cases with this status.'
-      : 'No cases here yet.';
+    : filter === 'expiring'
+      ? 'No open case runs out within a week.'
+      : filter
+        ? 'No cases with this status.'
+        : 'No cases here yet.';
   const selectable =
     canWrite && cases.some((x) => x.status === 'active' || x.status === 'pending_identity');
   return layout(
@@ -534,10 +543,13 @@ export function caseList(
     { ...nav, current: 'cases' },
     `${noticeText ? `<p class="notice">${esc(noticeText)}</p>` : ''}${pageHead({
       title: 'Cases',
-      lede: 'Most recently changed first.',
-      ...(cases.length
+      lede:
+        filter === 'expiring'
+          ? 'Open cases whose confirmation runs out within seven days. Agents stop looking for a vehicle when it does; confirm the ones whose seizure order still stands.'
+          : 'Most recently changed first.',
+      ...(cases.length || canWrite
         ? {
-            actions: `<a class="button secondary" href="/o/${org.id}/cases.csv${keep('') ? `?${keep('')}` : ''}">${icon('download')}<span>Download this list (CSV)</span></a>`,
+            actions: `${canWrite ? `<a class="button secondary" href="/o/${org.id}/cases/bulk">${icon('upload')}<span>Confirm or withdraw many</span></a>` : ''}${cases.length ? `<a class="button secondary" href="/o/${org.id}/cases.csv${keep('') ? `?${keep('')}` : ''}">${icon('download')}<span>Download this list (CSV)</span></a>` : ''}`,
           }
         : {}),
     })}
@@ -1105,4 +1117,138 @@ export function webhooksPage(
      <h2>New webhook</h2>${form}
      <h2>Recent deliveries</h2>${log}`,
   );
+}
+
+/** What the bulk page shows: the form, the check before acting, or what was done. */
+export type BulkStep =
+  | {
+      step: 'form';
+      error: string | null;
+      refs: string;
+      action: 'confirm' | 'withdraw';
+      reason: string;
+    }
+  | {
+      step: 'check';
+      action: 'confirm' | 'withdraw';
+      reason: string;
+      open: { id: string; external_ref: string; status: CaseStatus }[];
+      closed: { external_ref: string; status: CaseStatus }[];
+      missing: string[];
+      /** Withdrawals go one case at a time: more than this many wait for another round. */
+      limit: number;
+    }
+  | {
+      step: 'done';
+      action: 'confirm' | 'withdraw';
+      done: number;
+      failed: { ref: string; error: string }[];
+    };
+
+/** Most withdrawals done in one round (each is its own change, with its own record). */
+export const BULK_WITHDRAW_LIMIT = 200;
+
+/**
+ * Confirm or withdraw many cases at once, by their references: pasted, or a CSV (the cases list
+ * downloaded from here works as it is). Nothing changes until the check shows which references
+ * were found and which are already closed.
+ */
+export function bulkCases(nav: Nav, s: BulkStep): string {
+  const org = nav.org;
+  if (!org) throw new Error('bulkCases needs an organization');
+  const back = crumbs([`<a href="/o/${org.id}/cases">Cases</a>`, 'Confirm or withdraw many']);
+  const head = pageHead({
+    above: back,
+    title: 'Confirm or withdraw many cases',
+    lede: 'Give the references of the cases, one per line or as a CSV file. You see what was found before anything changes.',
+  });
+  const refList = (refs: string[]) =>
+    `<p class="ref-list">${refs
+      .slice(0, 200)
+      .map((r) => data(r))
+      .join(
+        ', ',
+      )}${refs.length > 200 ? ` <span class="hint">and <span translate="no">${String(refs.length - 200)}</span> more</span>` : ''}</p>`;
+  let body: string;
+  if (s.step === 'form') {
+    body = `${s.error ? `<p class="error" role="alert">${esc(s.error)}</p>` : ''}
+      <form method="post" action="/o/${org.id}/cases/bulk" enctype="multipart/form-data" class="stack">
+        <fieldset class="checks"><legend>What to do</legend>
+          <label><input type="radio" name="action" value="confirm"${s.action === 'confirm' ? ' checked' : ''}> Confirm: the seizure orders still stand, keep agents looking</label>
+          <label><input type="radio" name="action" value="withdraw"${s.action === 'withdraw' ? ' checked' : ''}> Withdraw: agents stop looking; this can’t be undone</label>
+        </fieldset>
+        <label>Reason for withdrawing <span class="hint">(when withdrawing; the same for every case)</span>
+          <input name="reason" maxlength="200" value="${esc(s.reason)}" placeholder="Debt paid"></label>
+        <label>References, one per line
+          <textarea name="refs" rows="8" spellcheck="false" autocomplete="off">${esc(s.refs)}</textarea></label>
+        ${picker({
+          kind: 'file',
+          id: 'pick-refs',
+          name: 'file',
+          label: 'Or a CSV file',
+          button: 'Choose a CSV file',
+          accept: '.csv,text/csv,text/plain',
+          maxBytes: MAX_BYTES,
+          required: false,
+          hint: 'A column named external_ref, referans or your_reference, or the references in the first column. At most 2,000.',
+        })}
+        <div><button type="submit">Check the references</button></div>
+      </form>`;
+  } else if (s.step === 'check') {
+    const acting = s.action === 'withdraw' ? s.open.slice(0, s.limit) : s.open;
+    const later = s.open.length - acting.length;
+    const n = (value: number) => `<span translate="no">${String(value)}</span>`;
+    body = `${stats([
+      stat({
+        label: s.action === 'withdraw' ? 'To withdraw' : 'To confirm',
+        value: String(acting.length),
+        tone: acting.length ? 'good' : 'quiet',
+      }),
+      stat({
+        label: 'Already closed',
+        value: String(s.closed.length),
+        tone: s.closed.length ? 'wait' : 'quiet',
+      }),
+      stat({
+        label: 'Not found',
+        value: String(s.missing.length),
+        tone: s.missing.length ? 'alert' : 'quiet',
+      }),
+    ])}
+      ${
+        later > 0
+          ? `<p class="notice">At most ${n(s.limit)} cases are withdrawn at once. Withdraw these, then check the same list again for the other ${n(later)}.</p>`
+          : ''
+      }
+      ${s.missing.length ? `<h2>Not found</h2><p class="hint">No case of yours has these references. Check them for typos.</p>${refList(s.missing)}` : ''}
+      ${s.closed.length ? `<h2>Already closed</h2><p class="hint">Delivered, withdrawn or expired: nothing to do.</p>${refList(s.closed.map((c) => c.external_ref))}` : ''}
+      ${
+        acting.length
+          ? `<form method="post" action="/o/${org.id}/cases/bulk/apply" class="panel bulk-go">
+              <h2>${s.action === 'withdraw' ? 'To withdraw' : 'To confirm'}</h2>
+              ${refList(acting.map((c) => c.external_ref))}
+              <input type="hidden" name="action" value="${s.action}">
+              <input type="hidden" name="reason" value="${esc(s.reason)}">
+              ${acting.map((c) => `<input type="hidden" name="case_ids" value="${esc(c.id)}"><input type="hidden" name="case_refs" value="${esc(c.external_ref)}">`).join('')}
+              ${
+                s.action === 'withdraw'
+                  ? `<p>Agents stop looking for these vehicles at once. This can’t be undone; to search again, send a case again.</p><p>Reason: ${data(s.reason)}</p>`
+                  : '<p>Agents keep looking for these vehicles for another period.</p>'
+              }
+              <div class="actions"><button type="submit"${s.action === 'withdraw' ? ' class="danger"' : ''}>${s.action === 'withdraw' ? 'Withdraw these cases' : 'Confirm these cases'}</button><a href="/o/${org.id}/cases/bulk">Start again</a></div>
+            </form>`
+          : `<p class="panel">Nothing to do with these references. <a href="/o/${org.id}/cases/bulk">Start again</a></p>`
+      }`;
+  } else {
+    body = `<p class="notice" role="status">${s.action === 'withdraw' ? 'Cases withdrawn' : 'Cases confirmed'}: <strong translate="no">${String(s.done)}</strong></p>
+      ${
+        s.failed.length
+          ? `<h2>Not done</h2><table><thead><tr><th>Case</th><th>Why</th></tr></thead><tbody>${s.failed
+              .map((f) => `<tr><td>${data(f.ref)}</td><td>${esc(f.error)}</td></tr>`)
+              .join('')}</tbody></table>`
+          : ''
+      }
+      <p class="actions"><a class="button secondary" href="/o/${org.id}/cases">Back to cases</a><a href="/o/${org.id}/cases/bulk">Do more</a></p>`;
+  }
+  return layout('Confirm or withdraw many', { ...nav, current: 'cases' }, `${head}${body}`);
 }

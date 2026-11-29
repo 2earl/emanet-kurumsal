@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:workers';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ORIGIN, coreHooks, post, request, signIn } from './helpers';
+import { ORIGIN, caseJson, coreHooks, post, request, signIn } from './helpers';
 
 beforeEach(async () => {
   await coreHooks().testReset();
@@ -259,6 +259,94 @@ describe('pages', () => {
     expect(lines).toHaveLength(2);
     expect(lines[1]).toContain('R-1,34ABC123,VF1RJA00061234567,Renault,Clio');
     expect((await request('/o/org-1/cases.csv')).status).toBe(302);
+  });
+
+  it('confirms or withdraws many cases by reference, after showing what was found', async () => {
+    const member = await signIn('member-1');
+    const core = env.CORE as unknown as {
+      upsertCase(o: string, a: string, i: unknown): Promise<{ ok: true; value: { id: string } }>;
+      withdrawCase(o: string, a: string, id: string, r: string): Promise<unknown>;
+    };
+    for (const ref of ['B-1', 'B-2', 'B-3'])
+      await core.upsertCase('org-1', 'x', caseJson({ external_ref: ref }));
+    const closed = await core.upsertCase('org-1', 'x', caseJson({ external_ref: 'B-4' }));
+    await core.withdrawCase('org-1', 'x', closed.value.id, 'Paid');
+
+    const form = await (
+      await request('/o/org-1/cases/bulk', { headers: { Cookie: member } })
+    ).text();
+    expect(form).toContain('name="refs"');
+    expect(
+      await (await post('/o/org-1/cases/bulk', member, { action: 'withdraw', refs: 'B-1' })).text(),
+    ).toContain('Give a reason for withdrawing.');
+
+    const body = new FormData();
+    body.append('action', 'withdraw');
+    body.append('reason', 'Debt paid');
+    body.append('refs', 'B-3\nB-404');
+    body.append(
+      'file',
+      new File(['referans;plaka\nB-1;34ABC123\nB-2;34ABC123\nB-4;x\nB-9;x\n'], 'r.csv'),
+    );
+    const check = await (
+      await request('/o/org-1/cases/bulk', {
+        method: 'POST',
+        headers: { Cookie: member, Origin: ORIGIN },
+        body,
+      })
+    ).text();
+    expect(check).toContain('Withdraw these cases');
+    expect(check).toMatch(/To withdraw<\/span>\s*<strong class="stat-value" translate="no">3</);
+    expect(check).toMatch(/Not found[\s\S]*B-9[\s\S]*B-404/);
+    expect(check).toMatch(/Already closed[\s\S]*B-4/);
+    const ids = [...check.matchAll(/name="case_ids" value="([^"]+)"/g)].map((m) => m[1] ?? '');
+    const refs = [...check.matchAll(/name="case_refs" value="([^"]+)"/g)].map((m) => m[1] ?? '');
+    expect(refs.sort()).toEqual(['B-1', 'B-2', 'B-3']);
+
+    // A viewer can't; a member can, and only open cases are withdrawn.
+    expect(
+      (
+        await post('/o/org-1/cases/bulk/apply', await signIn('auditor-1'), {
+          action: 'withdraw',
+          reason: 'x',
+          case_ids: ids,
+        })
+      ).status,
+    ).toBe(403);
+    const done = await (
+      await post('/o/org-1/cases/bulk/apply', member, {
+        action: 'withdraw',
+        reason: 'Debt paid',
+        case_ids: [...ids, ids[0] ?? ''],
+        case_refs: [...refs, refs[0] ?? ''],
+      })
+    ).text();
+    expect(done).toContain('Cases withdrawn: <strong translate="no">3</strong>');
+    expect(done).toMatch(/Not done[\s\S]*B-1/);
+
+    const confirmed = await (
+      await post('/o/org-1/cases/bulk/apply', member, { action: 'confirm', case_ids: ids })
+    ).text();
+    expect(confirmed).toContain('Cases confirmed: <strong translate="no">3</strong>');
+  });
+
+  it('lists the open cases that run out within a week', async () => {
+    const member = await signIn('member-1');
+    const core = env.CORE as unknown as {
+      upsertCase(o: string, a: string, i: unknown): Promise<unknown>;
+    };
+    await core.upsertCase('org-1', 'x', caseJson({ external_ref: 'SOON-1' }));
+    const page = await (
+      await request('/o/org-1/cases?status=expiring', { headers: { Cookie: member } })
+    ).text();
+    expect(page).toContain('Open cases whose confirmation runs out within seven days.');
+    expect(page).toMatch(/href="\/o\/org-1\/cases\?status=expiring" aria-current="page"/);
+    // The stub's cases run 14 days, so none is in this week.
+    expect(page).toContain('No open case runs out within a week.');
+    const file = await request('/o/org-1/cases.csv?status=expiring', {
+      headers: { Cookie: member },
+    });
+    expect((await file.text()).trim().split('\r\n')).toHaveLength(1);
   });
 
   it('reports CSV problems by row and imports nothing', async () => {

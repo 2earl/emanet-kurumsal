@@ -4615,3 +4615,17 @@ button.secondary.danger {
     align-self: center;
   }
 }
+
+/* Confirm or withdraw many: the references found, and the button that acts on them. */
+.ref-list {
+  overflow-wrap: anywhere;
+}
+.bulk-go h2 {
+  margin-top: 0;
+}
+.bulk-go p {
+  margin: 0 0 0.75rem;
+}
+.bulk-go .actions {
+  margin-top: 1rem;
+}

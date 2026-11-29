@@ -447,8 +447,15 @@ export interface PartnerApi {
       limit?: number;
       search?: string;
       newest?: boolean;
+      /** Only open cases whose confirmation runs out by this time. */
+      expiringBefore?: number;
     },
   ): Promise<Result<{ cases: CaseView[]; next_cursor: string | null }>>;
+  /** This partner's own cases with these references (at most 2000); unknown ones are left out. */
+  casesByRefs(
+    orgId: string,
+    refs: string[],
+  ): Promise<Result<{ id: string; external_ref: string; status: CaseStatus }[]>>;
   confirmCases(
     orgId: string,
     actor: string,
