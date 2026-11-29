@@ -168,6 +168,9 @@ describe('Turkish', () => {
       .bind(crypto.randomUUID())
       .run();
     await (await request('/o/org-1/webhooks', { headers: { ...tr, Cookie: owner } })).text();
+    await coreHooks().testMailRefused('org-1', true);
+    await (await request('/o/org-1', { headers: { ...tr, Cookie: member } })).text();
+    await coreHooks().testMailRefused('org-1', false);
     // Sending again: refused while off, then sent, then nothing left to send.
     const hookId =
       (await env.DB.prepare('SELECT id FROM webhooks LIMIT 1').first<{ id: string }>())?.id ?? '';

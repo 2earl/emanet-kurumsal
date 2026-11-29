@@ -129,6 +129,8 @@ export const tr: Catalog = {
       'Önümüzdeki 24 saat boyunca her istek hem bu anahtarla hem öncekiyle imzalanır; alıcınız hiçbir olayı kaçırmadan yeni anahtara geçebilir.',
     'New secret': 'Yeni gizli anahtar',
     'Send a test': 'Deneme gönder',
+    'Our emails to <0/> don’t arrive: the mailbox refused them or marked them as spam. Your company misses notices of vehicles in custody, cases about to expire and invoices. <1>Tell us the right address</1>, or ask your IT to accept mail from emanet.dev.':
+      'E-postalarımız <0/> adresine ulaşmıyor: posta kutusu reddetti ya da spam olarak işaretledi. Şirketiniz yediemine teslim edilen araçların, süresi dolmak üzere olan dosyaların ve faturaların bildirimlerini kaçırıyor. <1>Doğru adresi bize bildirin</1> ya da BT ekibinizden emanet.dev’den gelen postayı kabul etmesini isteyin.',
     'Send again': 'Yeniden gönder',
     'Send the given-up again <0/>': 'Vazgeçilenleri yeniden gönder <0/>',
     'Nothing to send again: it is already on its way.':

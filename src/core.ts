@@ -423,6 +423,10 @@ export interface PartnerApi {
   /** The limits staff set for integrations. */
   limits(): Promise<Result<{ webhook_disable_after: number; max_webhooks: number }>>;
   /** Records a change to API keys or webhooks in the core's audit log. */
+  /** Whether Emanet's emails to the company's operations or billing address are refused. */
+  mailProblem(
+    orgId: string,
+  ): Promise<Result<{ address: string; code: string; since: number } | null>>;
   /** Records destroyed here (counts only), for the core's register of destruction. */
   recordDestruction(
     kind: 'webhook_deliveries' | 'csv_uploads',
