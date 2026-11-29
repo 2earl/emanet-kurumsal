@@ -416,6 +416,7 @@ export function dashboard(
 /** Days until a case stops being searched; a warning from three days on. */
 function expiry(c: CaseView, now: number | null): string {
   if (c.status !== 'active' && c.status !== 'pending_identity') return '—';
+  if (c.standing || c.expires_at === null) return '<span class="status standing">No expiry</span>';
   if (now === null) return day(c.expires_at);
   const days = Math.ceil((c.expires_at - now) / 86_400);
   if (days > 3) return day(c.expires_at);
@@ -476,6 +477,7 @@ export function casesCsv(cases: CaseView[]): string {
       'file_number',
       'last_confirmed',
       'expires',
+      'standing',
       'in_custody',
     ],
     ...cases.map((c) => [
@@ -491,6 +493,7 @@ export function casesCsv(cases: CaseView[]): string {
       c.icra_file_no,
       date(c.last_confirmed_at),
       c.status === 'active' || c.status === 'pending_identity' ? date(c.expires_at) : '',
+      c.standing ? 'yes' : 'no',
       date(c.delivered_at),
     ]),
   ];
@@ -500,8 +503,8 @@ export function casesCsv(cases: CaseView[]): string {
 export function caseList(
   nav: Nav,
   cases: CaseView[],
-  /** A status, or 'expiring': open cases whose confirmation runs out within a week. */
-  filter: CaseStatus | 'expiring' | null,
+  /** A status, 'expiring' (runs out within a week) or 'standing' (open, never expires). */
+  filter: CaseStatus | 'expiring' | 'standing' | null,
   next: string | null,
   search = '',
   now: number | null = null,
@@ -524,6 +527,11 @@ export function caseList(
       href: `/o/${org.id}/cases?status=expiring${search ? `&amp;q=${encodeURIComponent(search)}` : ''}`,
       label: 'Expiring this week',
       current: filter === 'expiring',
+    },
+    {
+      href: `/o/${org.id}/cases?status=standing${search ? `&amp;q=${encodeURIComponent(search)}` : ''}`,
+      label: 'No expiry',
+      current: filter === 'standing',
     },
     ...(['active', 'pending_identity', 'delivered', 'expired', 'withdrawn'] as const).map((st) => ({
       href: `/o/${org.id}/cases?status=${st}${search ? `&amp;q=${encodeURIComponent(search)}` : ''}`,
@@ -602,12 +610,25 @@ export function caseDetail(
     : '<p class="panel">No places. Agents can only look for this vehicle in traffic.</p>';
   const attrs = Object.entries({ ...c.attributes, ...c.vehicle.attributes });
   const keep =
-    canWrite && open
-      ? `<p class="hint">Agents look for this vehicle until ${day(c.expires_at)}. Confirm that the seizure order still stands to keep it searchable.</p>
+    canWrite && open && c.standing
+      ? `<p class="hint">This case has no expiry: agents look for this vehicle until you withdraw it. When the debt is settled or the order lifted, withdraw it within 24 hours.</p>
+         <form method="post" action="/o/${org.id}/cases/${c.id}/standing">
+           <input type="hidden" name="standing" value="0">
+           <button class="secondary" type="submit">Let it expire unless confirmed</button>
+         </form>`
+      : canWrite && open
+        ? `<p class="hint">Agents look for this vehicle until ${day(c.expires_at)}. Confirm that the seizure order still stands to keep it searchable.</p>
          <form method="post" action="/o/${org.id}/cases/${c.id}/confirm">
            <button type="submit">Confirm it is still enforceable</button>
-         </form>`
-      : '';
+         </form>
+         <details class="standing"><summary>Keep it without expiry</summary>
+           <form method="post" action="/o/${org.id}/cases/${c.id}/standing" class="stack">
+             <input type="hidden" name="standing" value="1">
+             <label class="check"><input type="checkbox" name="standing_ack" value="1" required> I will withdraw this case within 24 hours when the debt is settled or the order lifted. Until then agents keep looking, and my organization answers for a wrongful seizure.</label>
+             <div><button type="submit">Keep without expiry</button></div>
+           </form>
+         </details>`
+        : '';
   const withdraw =
     canWrite && open
       ? `<details class="withdraw"><summary>Withdraw this case</summary>
@@ -646,7 +667,11 @@ export function caseDetail(
          ['Last confirmed', day(c.last_confirmed_at)],
          [
            open ? 'Expires' : 'Closed',
-           open ? day(c.expires_at) : day(c.delivered_at ?? c.updated_at),
+           open
+             ? c.standing
+               ? 'No expiry (until withdrawn)'
+               : day(c.expires_at)
+             : day(c.delivered_at ?? c.updated_at),
          ],
        ])}
        ${keep || more.ask ? `<div class="actions-stack">${keep}${more.ask}</div>` : ''}
@@ -779,6 +804,11 @@ export function caseForm(
          </select></label>
          ${customCase}
        </div></fieldset>
+       <fieldset><legend>How long agents look</legend>
+         <label class="check"><input type="radio" name="standing" value="0"${values.standing === '1' ? '' : ' checked'}> Until I stop confirming it: it expires unless confirmed every few days</label>
+         <label class="check"><input type="radio" name="standing" value="1"${values.standing === '1' ? ' checked' : ''}> No expiry: agents look until I withdraw it</label>
+         <label class="check"><input type="checkbox" name="standing_ack" value="1"${values.standing_ack === '1' ? ' checked' : ''}> For a case without expiry: I will withdraw it within 24 hours when the debt is settled or the order lifted, and my organization answers for a wrongful seizure.</label>
+       </fieldset>
        <fieldset><legend>Where to look</legend>
          <p class="hint">Agents see the street address only while they hold the vehicle, and never your customer’s name.</p>
          <div class="grid2">

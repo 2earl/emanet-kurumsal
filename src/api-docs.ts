@@ -273,6 +273,41 @@ const ENDPOINTS: Endpoint[] = [
     response: json({ confirmed: 1 }),
   },
   {
+    id: 'standing-case',
+    method: 'POST',
+    path: '/cases/{id}/standing',
+    scope: 'emanet:cases.write',
+    title: { en: 'Keep a case without expiry', tr: 'Dosyayı süresiz tut' },
+    text: {
+      en: 'With <code>true</code>, the case never expires and needs no confirmation: agents look until you withdraw it. You must withdraw it within 24 hours of the debt being settled or the order lifted; your organization answers for a seizure it should have withdrawn. With <code>false</code>, the case expires one confirmation interval from now unless confirmed. You can also send <code>standing</code> when you add a case.',
+      tr: '<code>true</code> ile dosyanın süresi dolmaz ve teyit gerekmez: görevliler siz geri çekene kadar arar. Borç kapandığında veya şerh kalktığında dosyayı 24 saat içinde geri çekmeniz gerekir; geri çekilmesi gereken bir dosya yüzünden yapılan yakalamadan kurumunuz sorumludur. <code>false</code> ile dosya, teyit edilmezse bir teyit aralığı sonra kapanır. Dosyayı eklerken de <code>standing</code> gönderebilirsiniz.',
+    },
+    params: [
+      {
+        name: 'id',
+        where: 'path',
+        type: 'uuid',
+        required: true,
+        en: 'The case’s ID.',
+        tr: 'Dosyanın kimliği.',
+      },
+      {
+        name: 'standing',
+        where: 'body',
+        type: 'boolean',
+        required: true,
+        en: 'True: no expiry. False: expires unless confirmed.',
+        tr: 'True: süresiz. False: teyit edilmezse kapanır.',
+      },
+    ],
+    request: json({ standing: true }),
+    response:
+      json({ ...CASE_VIEW_EXAMPLE, standing: true, expires_at: null })
+        .split('\n')
+        .slice(0, 4)
+        .join('\n') + '\n  …\n}',
+  },
+  {
     id: 'withdraw-case',
     method: 'POST',
     path: '/cases/{id}/withdraw',

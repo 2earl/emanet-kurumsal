@@ -18,6 +18,34 @@ export const tr: Catalog = {
   ],
   monthsShort: ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'],
   messages: {
+    'VAT you withhold (tevkifat)': 'Tevkif ettiğiniz KDV',
+    'For a case without expiry: I will withdraw it within 24 hours when the debt is settled or the order lifted, and my organization answers for a wrongful seizure.':
+      'Süresi dolmaz dosya için: borç kapandığında veya şerh kalktığında dosyayı 24 saat içinde geri çekeceğim; hatalı yakalamadan kurumum sorumludur.',
+    'How long agents look': 'Görevliler ne kadar arasın',
+    'I will withdraw this case within 24 hours when the debt is settled or the order lifted. Until then agents keep looking, and my organization answers for a wrongful seizure.':
+      'Borç kapandığında veya şerh kalktığında bu dosyayı 24 saat içinde geri çekeceğim. O zamana kadar görevliler aramayı sürdürür; hatalı yakalamadan kurumum sorumludur.',
+    'Keep it without expiry': 'Süresiz tut',
+    'Keep without expiry': 'Süresiz tut',
+    'No expiry': 'Süresi dolmaz',
+    'No expiry: agents look until I withdraw it':
+      'Süresi dolmaz: görevliler ben geri çekene kadar arar',
+    'Until I stop confirming it: it expires unless confirmed every few days':
+      'Teyit ettiğim sürece: birkaç günde bir teyit edilmezse kapanır',
+    'To pay Emanet': 'Emanet’e ödenecek',
+    'No expiry (until withdrawn)': 'Süresi dolmaz (geri çekilene kadar)',
+    'Let it expire unless confirmed': 'Teyit edilmezse kapansın',
+    'This case has no expiry: agents look for this vehicle until you withdraw it. When the debt is settled or the order lifted, withdraw it within 24 hours.':
+      'Bu dosyanın süresi dolmaz: görevliler siz geri çekene kadar bu aracı arar. Borç kapandığında veya şerh kalktığında 24 saat içinde geri çekin.',
+    'This case has no expiry now. Withdraw it as soon as the order no longer stands.':
+      'Bu dosyanın artık süresi dolmaz. Şerh ortadan kalkar kalkmaz geri çekin.',
+    'A case without expiry needs your promise to withdraw it within 24 hours when the debt is settled or the order lifted. Tick the box.':
+      'Süresi dolmaz dosya için, borç kapandığında veya şerh kalktığında 24 saat içinde geri çekeceğinizi onaylamanız gerekir. Kutuyu işaretleyin.',
+    'Choose whether the case expires.': 'Dosyanın süresinin dolup dolmayacağını seçin.',
+    'Not changed': 'Değiştirilmedi',
+    'As a buyer that withholds VAT (belirlenmiş alıcı), you pay the withheld part of the VAT to the tax office yourself and declare it; pay Emanet the rest.':
+      'KDV tevkifatı yapan alıcı (belirlenmiş alıcı) olarak KDV’nin tevkif edilen kısmını vergi dairesine kendiniz öder ve beyan edersiniz; kalanını Emanet’e ödeyin.',
+    'The standing column must be yes or no (evet or hayır).':
+      'Süresiz sütunu evet ya da hayır (yes or no) olmalıdır.',
     'A secret is shown once. Prefer a public key: a secret can leak from wherever it is kept.':
       'Gizli anahtar bir kez gösterilir. Açık anahtarı tercih edin: gizli anahtar saklandığı her yerden sızabilir.',
     'API reference': 'API başvurusu',

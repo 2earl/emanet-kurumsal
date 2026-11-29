@@ -51,6 +51,8 @@ export interface CaseInput {
   places?: PlaceInput[];
   attributes?: Record<string, unknown>;
   vehicle_attributes?: Record<string, unknown>;
+  /** A standing case never expires; left out on an update, the case keeps what it had. */
+  standing?: boolean;
 }
 
 export interface CaseView {
@@ -73,8 +75,10 @@ export interface CaseView {
   places: (PlaceInput & { id: string })[];
   attributes: Record<string, unknown>;
   fee_kurus: number;
+  /** Never expires (until withdrawn or delivered); then expires_at is null. */
+  standing?: boolean;
   last_confirmed_at: number;
-  expires_at: number;
+  expires_at: number | null;
   delivered_at: number | null;
   created_at: number;
   updated_at: number;
@@ -256,6 +260,10 @@ export interface PartnerInvoice {
   issued_at: number;
   net_kurus: number;
   kdv_kurus: number;
+  /** KDV tevkifatı: the share of the VAT you pay to the tax office yourself (5 = 5/10). */
+  kdv_withholding_tenths?: number;
+  kdv_withheld_kurus?: number;
+  /** What you pay Emanet: net + VAT − the VAT you withhold. */
   total_kurus: number;
   paid_kurus: number;
   status: 'issued' | 'paid' | 'cancelled';
@@ -477,6 +485,8 @@ export interface PartnerApi {
       newest?: boolean;
       /** Only open cases whose confirmation runs out by this time. */
       expiringBefore?: number;
+      /** Only open cases marked as standing. */
+      standing?: boolean;
     },
   ): Promise<Result<{ cases: CaseView[]; next_cursor: string | null }>>;
   /** This partner's own cases with these references (at most 2000); unknown ones are left out. */
@@ -494,6 +504,13 @@ export interface PartnerApi {
     actor: string,
     caseId: string,
     reason: string,
+  ): Promise<Result<CaseView>>;
+  /** Marks an open case as standing (no expiry) or ends that, which starts a normal period. */
+  setCaseStanding(
+    orgId: string,
+    actor: string,
+    caseId: string,
+    standing: boolean,
   ): Promise<Result<CaseView>>;
   counts(orgId: string): Promise<Result<Record<CaseStatus, number>>>;
   schema(orgId: string, entity: FieldEntity): Promise<Result<FieldDefinition[]>>;

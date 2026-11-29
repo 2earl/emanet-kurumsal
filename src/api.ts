@@ -164,9 +164,11 @@ export function createApi(now: () => number) {
     const since = c.req.query('updated_since');
     const limit = c.req.query('limit');
     const cursor = c.req.query('cursor');
+    const standing = c.req.query('standing');
     return reply(
       c,
       await core(c.env).listCases(c.get('orgId'), {
+        ...(standing === 'true' ? { standing: true } : {}),
         ...(status === undefined ? {} : { status: status as CaseStatus }),
         ...(since === undefined ? {} : { updatedSince: Number(since) || 0 }),
         ...(cursor === undefined ? {} : { cursor }),
@@ -213,6 +215,25 @@ export function createApi(now: () => number) {
         actor(c),
         c.req.param('id'),
         body.value.reason,
+      ),
+    );
+  });
+
+  // No expiry for a case, or back to a normal period: { "standing": true | false }.
+  api.post('/cases/:id/standing', async (c) => {
+    const denied = allowed(c, 'emanet:cases.write');
+    if (denied) return denied;
+    const body = await readJson(c);
+    if (!body.ok || !isObject(body.value) || typeof body.value.standing !== 'boolean') {
+      return c.json({ error: 'invalid_json', detail: 'Send { "standing": true } or false.' }, 400);
+    }
+    return reply(
+      c,
+      await core(c.env).setCaseStanding(
+        c.get('orgId'),
+        actor(c),
+        c.req.param('id'),
+        body.value.standing,
       ),
     );
   });

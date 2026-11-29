@@ -125,6 +125,9 @@ const ERROR_TEXT: Record<string, string> = {
   invalid_external_ref: 'Enter your reference.',
   duplicate_case: 'You already have an open case for this vehicle under another reference.',
   case_closed: 'This case is closed.',
+  standing_ack_needed:
+    'A case without expiry needs your promise to withdraw it within 24 hours when the debt is settled or the order lifted. Tick the box.',
+  invalid_standing: 'Choose whether the case expires.',
   vin_mismatch: 'This reference was created with another chassis number.',
   conflict_retry: 'Someone changed this vehicle at the same moment. Send it again.',
   delivery_in_review:
@@ -591,7 +594,7 @@ export function createApp(now: () => number) {
     ]);
     if (!counts.ok || !recent.ok || !ending.ok) throw new Error('core unavailable');
     const expiring = [...ending.value.cases]
-      .sort((a, b) => a.expires_at - b.expires_at)
+      .sort((a, b) => (a.expires_at ?? Infinity) - (b.expires_at ?? Infinity))
       .slice(0, 50);
     let mailProblem: { address: string } | null = null;
     try {
@@ -637,18 +640,20 @@ export function createApp(now: () => number) {
   /** ?status= as the list and its CSV read it: a status, or expiring (open, ends within 7 days). */
   const caseFilter = (c: AppContext) => {
     const status = c.req.query('status');
-    const filter: CaseStatus | 'expiring' | null =
-      status === 'expiring'
-        ? 'expiring'
+    const filter: CaseStatus | 'expiring' | 'standing' | null =
+      status === 'expiring' || status === 'standing'
+        ? status
         : CASE_STATUSES.includes(status as CaseStatus)
           ? (status as CaseStatus)
           : null;
     const query =
       filter === 'expiring'
         ? { expiringBefore: c.get('now') + 7 * 86_400 }
-        : filter
-          ? { status: filter }
-          : {};
+        : filter === 'standing'
+          ? { standing: true }
+          : filter
+            ? { status: filter }
+            : {};
     return { filter, query };
   };
 
@@ -763,6 +768,10 @@ export function createApp(now: () => number) {
     const render = (error: string, status: 422 | 409 = 422) =>
       c.html(pages.caseForm(nav(c), fields, values, error, c.get('locale'), provinces), status);
     if (bad && 'error' in bad) return render(errorText('invalid_field', bad.error));
+    // No expiry only with the 24-hour withdrawal promise ticked.
+    if (values.standing === '1' && values.standing_ack !== '1') {
+      return render(errorText('standing_ack_needed'));
+    }
     const year = values.year?.trim() ? Number(values.year) : undefined;
     const input: CaseInput = {
       external_ref: values.external_ref ?? '',
@@ -773,6 +782,7 @@ export function createApp(now: () => number) {
       icra_file_no: values.icra_file_no ?? '',
       serh_date: parseDate(values.serh_date ?? '') ?? values.serh_date ?? '',
       legal_basis: values.legal_basis === 'haciz' ? 'haciz' : 'rehin',
+      standing: values.standing === '1',
       ...(values.vin?.trim() ? { vin: values.vin } : {}),
       ...(year !== undefined ? { year } : {}),
       ...(values.colour?.trim() ? { colour: values.colour } : {}),
@@ -913,7 +923,9 @@ export function createApp(now: () => number) {
           ? 'Withdrawn. Agents no longer look for this vehicle.'
           : c.req.query('confirmed') === '1'
             ? 'Confirmed. The case stays searchable for another period.'
-            : null;
+            : c.req.query('standing') === '1'
+              ? 'This case has no expiry now. Withdraw it as soon as the order no longer stands.'
+              : null;
     const fields = await schemaOf(c);
     const labels = Object.fromEntries(
       [...fields.case, ...fields.vehicle].map((f) => [
@@ -1179,6 +1191,28 @@ export function createApp(now: () => number) {
     if (!result.ok)
       return c.html(pages.problem(nav(c), 'Not withdrawn', errorText(result.error)), 422);
     return c.redirect(`/o/${org(c).orgId}/cases/${c.req.param('id')}?withdrawn=1`, 303);
+  });
+
+  // No expiry, or back to a normal period. Turning it on takes the 24-hour withdrawal promise.
+  app.post('/o/:org/cases/:id/standing', async (c) => {
+    if (!may(c, 'emanet:cases.write')) return forbidden(c);
+    const form = await c.req.parseBody();
+    const standing = text(form.standing) === '1';
+    if (standing && text(form.standing_ack) !== '1') {
+      return c.html(pages.problem(nav(c), 'Not changed', errorText('standing_ack_needed')), 422);
+    }
+    const result = await core(c.env).setCaseStanding(
+      org(c).orgId,
+      uid(c),
+      c.req.param('id'),
+      standing,
+    );
+    if (!result.ok)
+      return c.html(pages.problem(nav(c), 'Not changed', errorText(result.error)), 422);
+    return c.redirect(
+      `/o/${org(c).orgId}/cases/${c.req.param('id')}?${standing ? 'standing=1' : 'confirmed=1'}`,
+      303,
+    );
   });
 
   app.post('/o/:org/cases/:id/confirm', async (c) => {

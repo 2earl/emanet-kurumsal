@@ -53,6 +53,9 @@ const COLUMNS: Record<string, keyof Row> = {
   boylam: 'lng',
   note: 'note',
   not: 'note',
+  standing: 'standing',
+  suresiz: 'standing',
+  süresiz: 'standing',
 };
 
 interface Row {
@@ -74,6 +77,7 @@ interface Row {
   lat: string;
   lng: string;
   note: string;
+  standing: string;
 }
 
 const PLACE_KINDS: Record<string, PlaceKind> = {
@@ -310,6 +314,22 @@ export function parseCases(
       errors.push({ row: rowNumber, message: `“${row.serh_date}” is not a date.` });
       continue;
     }
+    // No expiry: yes/evet/1/true; no/hayır/0/false; empty keeps what the case has.
+    const standingText = row.standing.toLocaleLowerCase('tr-TR');
+    const standing = ['yes', 'evet', '1', 'true'].includes(standingText)
+      ? true
+      : ['no', 'hayır', 'hayir', '0', 'false'].includes(standingText)
+        ? false
+        : standingText === ''
+          ? undefined
+          : null;
+    if (standing === null) {
+      errors.push({
+        row: rowNumber,
+        message: 'The standing column must be yes or no (evet or hayır).',
+      });
+      continue;
+    }
     const basis = row.legal_basis.toLocaleLowerCase('tr-TR');
     if (basis !== 'rehin' && basis !== 'haciz') {
       errors.push({ row: rowNumber, message: 'The legal basis must be rehin or haciz.' });
@@ -336,6 +356,7 @@ export function parseCases(
       input.year = year;
     }
     if (row.colour) input.colour = row.colour;
+    if (standing !== undefined) input.standing = standing;
     if (Object.keys(attrs.case).length > 0) input.attributes = attrs.case;
     if (Object.keys(attrs.vehicle).length > 0) input.vehicle_attributes = attrs.vehicle;
     byRef.set(row.external_ref, input);
@@ -374,6 +395,7 @@ export function templateCsv(fields: {
     'lat',
     'lng',
     'note',
+    'standing',
     ...fields.case.filter((f) => !f.deprecated).map((f) => `case.${f.key}`),
     ...fields.vehicle.filter((f) => !f.deprecated).map((f) => `vehicle.${f.key}`),
     ...fields.place.filter((f) => !f.deprecated).map((f) => `place.${f.key}`),
@@ -397,6 +419,7 @@ export function templateCsv(fields: {
     '',
     '',
     '',
+    'no',
   ];
   const quote = (v: string) => (/[;"\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
   return `\uFEFF${columns.map(quote).join(';')}\r\n${example.map(quote).join(';')}\r\n`;
