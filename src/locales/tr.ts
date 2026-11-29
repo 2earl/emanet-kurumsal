@@ -108,6 +108,19 @@ export const tr: Catalog = {
       'Anahtarın en az bir giriş yolu olmalıdır. Sonuncuyu kaldırmadan önce yenisini ekleyin.',
     'That key no longer exists.': 'Bu anahtar artık yok.',
     'login.2earl.com refused the change ({0}).': 'login.2earl.com değişikliği reddetti ({0}).',
+    'Looking for vehicles yourself?': 'Araçları siz mi arıyorsunuz?',
+    'Field agents work in Emanet Saha, with the same 2earl account.':
+      'Saha görevlileri aynı 2earl hesabıyla Emanet Saha’da çalışır.',
+    'Go to Emanet Saha': 'Emanet Saha’ya git',
+    'Where to?': 'Nereye gitmek istersiniz?',
+    'Your 2earl account works in more than one Emanet app. Choose one; you can switch any time from emanet.dev.':
+      '2earl hesabınız birden fazla Emanet uygulamasında geçerli. Birini seçin; istediğiniz zaman emanet.dev’den değiştirebilirsiniz.',
+    'Your organization’s vehicles, invoices and integrations.':
+      'Kurumunuzun araçları, faturaları ve entegrasyonları.',
+    '2earl staff: reviews, partners, agents and payments.':
+      '2earl ekibi: incelemeler, kurumlar, görevliler ve ödemeler.',
+    'Field work: vehicles to look for, your work and your earnings.':
+      'Saha işi: aranacak araçlar, işleriniz ve kazançlarınız.',
     'Adding a webhook or making a new secret needs a recent second factor. <0>Verify it now</0>.':
       'Webhook eklemek ya da yeni gizli anahtar oluşturmak için yakın zamanda ikinci adım doğrulaması gerekir. <0>Şimdi doğrulayın</0>.',
     'Keep it where your receiver can read it, like a password. Then send a test to check that your receiver accepts the signature.':

@@ -1821,6 +1821,8 @@ button:has(> .icon),
 
 .with-toc {
   display: grid;
+  /* One column that never grows past the page: a long code line scrolls inside its own box. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 2rem;
 }
 
@@ -4601,4 +4603,15 @@ form.rate button[aria-pressed='true'] {
 }
 button.secondary.danger {
   color: var(--danger);
+}
+
+/* Signed in without an organization (or signed out): no menu, only the account in the header. On
+   a phone it sits on the brand's row, not under a rule meant for the foot of the rail. */
+@media (max-width: 63.99rem) {
+  .shell .rail > .account {
+    margin-left: auto;
+    padding: 0;
+    border-top: 0;
+    align-self: center;
+  }
 }

@@ -389,6 +389,8 @@ export interface PartnerApi {
   requestInvitation(userId: string, input: InvitationRequestInput): Promise<Result<{ id: string }>>;
   /** The account's latest request, never the staff note. */
   myInvitationRequest(userId: string): Promise<Result<OwnInvitationRequest | null>>;
+  /** Whether the signed-in person has an Emanet Saha account (for the one sign-in). */
+  isAgent(userId: string): Promise<Result<boolean>>;
   onboarding(id: string, userId: string): Promise<Result<Onboarding>>;
   linkOnboardingOrganization(id: string, userId: string, orgId: string): Promise<Result<null>>;
   saveOnboardingDetails(

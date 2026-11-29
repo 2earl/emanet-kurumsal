@@ -94,6 +94,52 @@ const ROLE_NAME: Record<OrgRole, string> = {
 
 /** Where the organization's people, roles and sign-in rules are managed (2earl/login). */
 export const LOGIN_ORIGIN = 'https://login.2earl.com';
+export const MERKEZ_ORIGIN = 'https://merkez.emanet.dev';
+export const SAHA_ORIGIN = 'https://saha.emanet.dev';
+
+/** Where one sign-in can take a person: the apps their account has a place in. */
+export type Destination = 'kurumsal' | 'merkez' | 'saha';
+
+const DESTINATION: Record<
+  Destination,
+  { title: string; text: string; href: string; glyph: IconName }
+> = {
+  kurumsal: {
+    title: 'Emanet Kurumsal',
+    text: 'Your organization’s vehicles, invoices and integrations.',
+    href: '/',
+    glyph: 'partners',
+  },
+  merkez: {
+    title: 'Emanet Merkez',
+    text: '2earl staff: reviews, partners, agents and payments.',
+    href: `${MERKEZ_ORIGIN}/`,
+    glyph: 'settings',
+  },
+  saha: {
+    title: 'Emanet Saha',
+    text: 'Field work: vehicles to look for, your work and your earnings.',
+    href: `${SAHA_ORIGIN}/`,
+    glyph: 'car',
+  },
+};
+
+export const destinationHref = (d: Destination) => DESTINATION[d].href;
+
+/** One sign-in, more than one place to go: the person picks. */
+export function whereTo(nav: Nav, places: Destination[]): string {
+  return layout(
+    'Where to?',
+    nav,
+    `${pageHead({ title: 'Where to?', lede: 'Your 2earl account works in more than one Emanet app. Choose one; you can switch any time from emanet.dev.' })}
+     <ul class="rows destinations">${places
+       .map((d) => {
+         const p = DESTINATION[d];
+         return `<li><a class="row-link" href="${p.href}"><span class="row-icon">${icon(p.glyph)}</span><span class="row-text"><strong>${p.title}</strong><span>${p.text}</span></span><span class="row-end">${icon('arrow')}</span></a></li>`;
+       })
+       .join('')}</ul>`,
+  );
+}
 
 const SECTION_NAME: Record<NonNullable<Nav['current']>, string> = {
   dashboard: 'Overview',
