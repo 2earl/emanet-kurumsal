@@ -199,6 +199,24 @@ export interface Onboarding {
   partner_id: string | null;
   documents: OnboardingDocument[];
   contract_text?: string | null;
+  /** Where it stands, step by step, and whose move it is (emanet-core src/company-journey.ts). */
+  journey: CompanyJourney;
+}
+
+export type CompanyStepKey = 'invite' | 'org' | 'details' | 'documents' | 'agreement' | 'approve';
+export interface CompanyJourney {
+  steps: { key: CompanyStepKey; owner: 'company' | 'staff'; state: 'done' | 'now' | 'todo' }[];
+  phase:
+    | 'open_link'
+    | 'org'
+    | 'details'
+    | 'documents'
+    | 'agreement'
+    | 'agreement_waits'
+    | 'approve'
+    | 'active'
+    | 'closed';
+  turn: 'company' | 'staff' | null;
 }
 
 export interface RenderedContract {

@@ -444,13 +444,13 @@ export class PartnerApi extends WorkerEntrypoint {
     return ok(mine[0] ?? null);
   }
   async myOnboardings(uid) {
-    return ok([...onboardings.values()].filter((o) => o.claimed_by === uid).map(({ token, ...o }) => o));
+    return ok([...onboardings.values()].filter((o) => o.claimed_by === uid).map(({ token, ...o }) => withJourney(o)));
   }
   async onboarding(id, uid) {
     const o = onboardings.get(id);
     if (!o || o.claimed_by !== uid) return fail('not_found');
     const { token, ...rest } = o;
-    return ok(rest);
+    return ok(withJourney(rest));
   }
   async linkOnboardingOrganization(id, uid, orgId) {
     const o = onboardings.get(id);
@@ -502,6 +502,25 @@ const tickets = new Map();
 const onboardings = new Map();
 const invitationRequests = new Map();
 let draftOnly = false;
+/** As emanet-core's companyJourneyOf gives it. */
+function withJourney(o) {
+  const keys = ['invite', 'org', 'details', 'documents', 'agreement', 'approve'];
+  const kinds = new Set(o.documents.map((d) => d.kind));
+  const done = { invite: true, org: o.org_id !== null, details: o.details !== null,
+    documents: ['signature_circular', 'tax_certificate'].every((k) => kinds.has(k)),
+    agreement: o.signed_at !== null, approve: o.status === 'approved' };
+  const closed = ['rejected', 'cancelled', 'expired'].includes(o.status);
+  const active = o.status === 'approved';
+  const current = closed || active ? null : keys.find((k) => !done[k]) ?? null;
+  const phase = closed ? 'closed' : active ? 'active' : o.status === 'invited' ? 'open_link'
+    : current === 'agreement' && draftOnly ? 'agreement_waits' : current ?? 'approve';
+  return { ...o, journey: {
+    steps: keys.map((key) => ({ key, owner: key === 'invite' || key === 'approve' ? 'staff' : 'company',
+      state: active || done[key] ? 'done' : key === current ? 'now' : 'todo' })),
+    phase,
+    turn: closed || active ? null : ['approve', 'agreement_waits'].includes(phase) ? 'staff' : 'company',
+  } };
+}
 export default { fetch() { return new Response(null, { status: 404 }); } };
 `;
 

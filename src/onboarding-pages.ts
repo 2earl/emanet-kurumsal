@@ -9,8 +9,11 @@ import {
   type Onboarding,
   type OnboardingStatus,
   type RenderedContract,
+  type CompanyJourney,
+  type CompanyStepKey,
 } from './core';
-import { data, day, esc, layout, lira, type Nav } from './pages';
+import { icon } from './icons';
+import { L, data, day, esc, layout, lira, type Nav } from './pages';
 
 /**
  * The pages a company sees while it joins Emanet (docs/DESIGN.md §5, Onboarding): the invitation,
@@ -23,6 +26,14 @@ export const DOCUMENT_LABEL: Record<DocumentKind, string> = {
   trade_registry: 'Trade Registry Gazette',
   signed_contract: 'Wet-signed agreement',
   other: 'Other document',
+};
+
+const DOCUMENT_LABEL_TR: Record<DocumentKind, string> = {
+  signature_circular: 'İmza sirküleri',
+  tax_certificate: 'Vergi levhası',
+  trade_registry: 'Ticaret Sicil Gazetesi',
+  signed_contract: 'Islak imzalı sözleşme',
+  other: 'Diğer belge',
 };
 
 const STATUS_TEXT: Record<OnboardingStatus, string> = {
@@ -115,32 +126,160 @@ function steps(o: Onboarding, current: Step | null): string {
 
 const open = (o: Onboarding) => o.status === 'in_progress';
 
+const COMPANY_STEP: Record<CompanyStepKey, [string, string]> = {
+  invite: ['Invitation', 'Davet'],
+  org: ['Your organization', 'Kuruluşunuz'],
+  details: ['Company details', 'Şirket bilgileri'],
+  documents: ['Documents', 'Belgeler'],
+  agreement: ['The agreement', 'Sözleşme'],
+  approve: ['Approval by 2earl', '2earl onayı'],
+};
+
+/** Whose move, in the company's words. */
+function turnText(o: Onboarding): string {
+  const texts: Partial<Record<CompanyJourney['phase'], [string, string]>> = {
+    open_link: [
+      'Your move: open the link in the invitation email.',
+      'Sıra sizde: davet e-postasındaki bağlantıyı açın.',
+    ],
+    org: [
+      'Your move: create the company’s organization.',
+      'Sıra sizde: şirketin kuruluşunu oluşturun.',
+    ],
+    details: ['Your move: give the company’s details.', 'Sıra sizde: şirket bilgilerini girin.'],
+    documents: ['Your move: upload the documents.', 'Sıra sizde: belgeleri yükleyin.'],
+    agreement: [
+      'Your move: read and accept the agreement.',
+      'Sıra sizde: sözleşmeyi okuyup onaylayın.',
+    ],
+    agreement_waits: [
+      '2earl is completing its own details in the agreement. You can accept it once that’s done, usually within a working day.',
+      '2earl sözleşmedeki kendi bilgilerini tamamlıyor. Bu bittiğinde, genellikle bir iş günü içinde, onaylayabilirsiniz.',
+    ],
+    approve: [
+      '2earl is checking your details and documents. Another 2earl admin approves, and you get an email.',
+      '2earl bilgilerinizi ve belgelerinizi kontrol ediyor. Onayı başka bir 2earl yöneticisi verir; size e-posta gelir.',
+    ],
+  };
+  const text = texts[o.journey.phase];
+  return text ? esc(L(...text)) : '';
+}
+
+function companyStepBody(
+  key: CompanyStepKey,
+  state: 'done' | 'now' | 'todo',
+  o: Onboarding,
+): string {
+  const kinds = new Set(o.documents.map((d) => d.kind));
+  switch (key) {
+    case 'invite':
+      return `${esc(L('Sent to', 'Gönderildiği adres:'))} ${data(maskEmail(o.contact_email))}`;
+    case 'org':
+      return esc(
+        state === 'done'
+          ? L(
+              'Created. Your colleagues sign in as its members.',
+              'Oluşturuldu. Çalışma arkadaşlarınız onun üyesi olarak girer.',
+            )
+          : L(
+              'A new 2earl organization for the company, with you as its owner.',
+              'Şirket için, sahibi siz olan yeni bir 2earl kuruluşu.',
+            ),
+      );
+    case 'details':
+      return o.details
+        ? data(o.details.legalName)
+        : esc(
+            L(
+              'Legal name, tax number, signatory, invoicing and operations contacts.',
+              'Unvan, vergi numarası, imza yetkilisi, fatura ve operasyon iletişim bilgileri.',
+            ),
+          );
+    case 'documents': {
+      const missing = REQUIRED_DOCUMENTS.filter((k) => !kinds.has(k));
+      return esc(
+        missing.length === 0
+          ? L('The required documents are uploaded.', 'Gerekli belgeler yüklendi.')
+          : `${L('Still needed:', 'Henüz eksik:')} ${missing.map((k) => L(DOCUMENT_LABEL[k], DOCUMENT_LABEL_TR[k])).join(', ')}`,
+      );
+    }
+    case 'agreement':
+      return o.signed_at !== null
+        ? `${esc(L('Accepted by', 'Onaylayan:'))} ${data(o.signer_name ?? '')} · ${day(o.signed_at)} · <a href="/onboarding/${esc(o.id)}/agreement.txt">${esc(L('Download', 'İndir'))}</a>`
+        : esc(
+            L(
+              'With your fees in Annex 2, accepted electronically by an authorised signatory.',
+              'Ücretleriniz Ek 2’de; yetkili imzacı tarafından elektronik olarak onaylanır.',
+            ),
+          );
+    case 'approve':
+      return esc(
+        state === 'done'
+          ? L('Approved. The company is active.', 'Onaylandı. Şirket etkin.')
+          : L(
+              'Another 2earl admin checks the details and documents and approves. You get an email.',
+              'Başka bir 2earl yöneticisi bilgileri ve belgeleri kontrol edip onaylar. Size e-posta gelir.',
+            ),
+      );
+  }
+}
+
+/** The six steps, the company's four linked to their forms while the application is open. */
+function journeyList(o: Onboarding): string {
+  const editable = o.status === 'in_progress';
+  return `<ol class="journey" translate="no">${o.journey.steps
+    .map((step) => {
+      const title = esc(L(...COMPANY_STEP[step.key]));
+      const heading =
+        step.owner === 'company' && editable
+          ? `<a href="/onboarding/${esc(o.id)}/${step.key}">${title}</a>`
+          : title;
+      const state =
+        step.state === 'done'
+          ? L('Done', 'Tamam')
+          : step.state === 'now'
+            ? L('Now', 'Şimdi')
+            : L('Later', 'Sonra');
+      const continueLink =
+        step.state === 'now' && step.owner === 'company' && editable && o.journey.turn === 'company'
+          ? `<p><a class="button" href="/onboarding/${esc(o.id)}/${step.key}">${esc(L('Continue', 'Devam et'))}</a></p>`
+          : '';
+      return `<li class="${step.state}"${step.state === 'now' ? ' aria-current="step"' : ''}>
+        <div class="journey-head"><h3>${heading}</h3><span class="journey-owner${step.owner === 'company' ? ' yours' : ''}">${esc(step.owner === 'company' ? L('You', 'Siz') : '2earl')}</span><span class="visually-hidden">${esc(state)}</span></div>
+        <div class="journey-body"><p>${companyStepBody(step.key, step.state, o)}</p>${continueLink}</div>
+      </li>`;
+    })
+    .join('')}</ol>`;
+}
+
 export function overview(nav: Nav, o: Onboarding, message: string | null): string {
   const name = data(o.details?.legalName ?? o.company);
-  const done = stepsDone(o);
-  const next = (['org', 'details', 'documents', 'agreement'] as const).find((s) => !done[s]);
-  const status = {
-    invited: '',
-    in_progress: o.decision_reason
-      ? `<p class="error">2earl asked for a change: ${data(o.decision_reason)}</p>`
-      : '',
-    signed: `<p class="lede">You accepted the agreement on ${day(o.signed_at)}. 2earl is checking your details and documents and will email you when ${name} is active.</p>`,
+  const j = o.journey;
+  const closing = {
     approved: `<p class="lede">${name} is active.</p><p><a class="button" href="/o/${esc(o.org_id ?? '')}">Go to ${name}</a></p>`,
     rejected: `<p class="error">2earl couldn’t approve this application: ${data(o.decision_reason ?? '')}</p>`,
     cancelled: '<p class="error">2earl cancelled this invitation.</p>',
     expired:
       '<p class="error">This invitation has expired. Ask 2earl for a new link at iletisim@emanet.dev.</p>',
-  }[o.status];
+  } as Partial<Record<OnboardingStatus, string>>;
+  const returned =
+    o.status === 'in_progress' && o.decision_reason
+      ? `<p class="error">2earl asked for a change: ${data(o.decision_reason)}</p>`
+      : '';
   return layout(
     'Joining Emanet',
     nav,
     `${notice(message)}
      <h1>${name}</h1>
-     ${status}
-     ${open(o) || o.status === 'signed' ? steps(o, null) : ''}
-     ${open(o) && next ? `<p><a class="button" href="/onboarding/${esc(o.id)}/${next}">Continue</a></p>` : ''}
-     ${o.signed_at !== null ? `<p><a href="/onboarding/${esc(o.id)}/agreement.txt">Download the accepted agreement</a></p>` : ''}
-     ${open(o) ? `<p class="hint">Complete the steps by ${day(o.expires_at)}.</p>` : ''}`,
+     ${closing[o.status] ?? ''}
+     ${returned}
+     ${
+       j.turn === null
+         ? ''
+         : `<p class="journey-turn ${j.turn === 'company' ? 'yours' : 'theirs'}" translate="no">${icon(j.turn === 'company' ? 'arrow' : 'clock')}<span>${turnText(o)}</span></p>`
+     }
+     ${j.phase === 'closed' ? '' : journeyList(o)}
+     ${o.status === 'in_progress' ? `<p class="hint">Complete the steps by ${day(o.expires_at)}.</p>` : ''}`,
   );
 }
 
