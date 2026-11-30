@@ -417,6 +417,8 @@ export interface PartnerApi {
   myInvitationRequest(userId: string): Promise<Result<OwnInvitationRequest | null>>;
   /** Whether the signed-in person has an Emanet Saha account (for the one sign-in). */
   isAgent(userId: string): Promise<Result<boolean>>;
+  /** Whether Emanet is still a preview (emanet-core docs/DESIGN.md §23). */
+  status(): Promise<Result<{ preview: boolean; testing: boolean }>>;
   onboarding(id: string, userId: string): Promise<Result<Onboarding>>;
   linkOnboardingOrganization(id: string, userId: string, orgId: string): Promise<Result<null>>;
   saveOnboardingDetails(

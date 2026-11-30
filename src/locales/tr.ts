@@ -18,6 +18,16 @@ export const tr: Catalog = {
   ],
   monthsShort: ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'],
   messages: {
+    Preview: 'Ön izleme',
+    'Emanet does not provide its service yet: the company that will run it is still being set up and the agreements are drafts. No requests, sign-ups or agreements are accepted.':
+      'Emanet henüz hizmet vermiyor: işletecek şirketin kuruluşu sürüyor ve sözleşmeler taslak. Talep, kayıt veya sözleşme kabul edilmiyor.',
+    'Not taking requests yet': 'Henüz talep alınmıyor',
+    'If you want to hear when Emanet opens, write to us.':
+      'Emanet açıldığında haber almak isterseniz bize yazın.',
+    'Emanet is a preview: the company that will run it is still being set up, so 2earl can’t take requests or sign agreements yet.':
+      'Emanet bir ön izleme: işletecek şirketin kuruluşu sürüyor, bu yüzden 2earl henüz talep alamıyor ve sözleşme imzalayamıyor.',
+    'Emanet doesn’t take requests yet: it is a preview. Write to iletisim@emanet.dev and we will tell you when it opens.':
+      'Emanet henüz talep almıyor; şu an bir ön izleme. iletisim@emanet.dev adresine yazarsanız açıldığında size haber veririz.',
     'VAT you withhold (tevkifat)': 'Tevkif ettiğiniz KDV',
     'For a case without expiry: I will withdraw it within 24 hours when the debt is settled or the order lifted, and my organization answers for a wrongful seizure.':
       'Süresi dolmaz dosya için: borç kapandığında veya şerh kalktığında dosyayı 24 saat içinde geri çekeceğim; hatalı yakalamadan kurumum sorumludur.',

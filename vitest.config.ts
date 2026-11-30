@@ -433,7 +433,10 @@ export class PartnerApi extends WorkerEntrypoint {
     o.claimed_by = uid; if (o.status === 'invited') o.status = 'in_progress';
     return ok({ id: o.id });
   }
+  async status() { return ok({ preview, testing: false }); }
+  async testPreview(on) { preview = on; }
   async requestInvitation(uid, input) {
+    if (preview) return fail('preview');
     const mine = [...invitationRequests.values()].filter((r) => r.user_id === uid);
     if (mine.some((r) => r.status === 'new')) return fail('already_requested');
     if (!input.company || input.company.length < 2) return fail('missing_company');
@@ -511,6 +514,7 @@ export class PartnerApi extends WorkerEntrypoint {
 const tickets = new Map();
 const onboardings = new Map();
 const invitationRequests = new Map();
+let preview = false;
 let draftOnly = false;
 /** As emanet-core's companyJourneyOf gives it. */
 function withJourney(o) {

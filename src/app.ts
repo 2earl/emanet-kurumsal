@@ -78,6 +78,7 @@ import { apiDocs } from './api-docs';
 import { openapi, toYaml } from './openapi';
 import * as pages from './pages';
 import * as requestPages from './request-pages';
+import { isPreview, withPreviewNote } from './preview';
 import { TOKEN_FIELD, captchaSiteKey, verifyCaptcha } from './captcha';
 import {
   WebhookError,
@@ -256,6 +257,18 @@ export function createApp(now: () => number) {
     if (!c.res.headers.has('Cache-Control')) c.res.headers.set('Cache-Control', 'no-store');
   });
 
+  // Preview (emanet-core docs/DESIGN.md §23): every page says Emanet isn't serving yet. Added
+  // before the page is translated, so the note is in the reader's language.
+  app.use('*', async (c: AppContext, next) => {
+    await next();
+    if (!(c.res.headers.get('Content-Type') ?? '').startsWith('text/html')) return;
+    if (!(await isPreview(c.env))) return;
+    const page = await c.res.text();
+    const headers = new Headers(c.res.headers);
+    headers.delete('Content-Length');
+    c.res = new Response(withPreviewNote(page), { status: c.res.status, headers });
+  });
+
   const nav = (c: AppContext): pages.Nav => {
     const org = c.get('org') as AppEnv['Variables']['org'] | undefined;
     return org
@@ -345,11 +358,18 @@ export function createApp(now: () => number) {
     return null;
   };
 
+  /** Not while Emanet is a preview, except while staff test in development mode. */
+  const takingRequests = async (c: AppContext): Promise<boolean> => {
+    const status = await core(c.env).status();
+    return status.ok && (!status.value.preview || status.value.testing);
+  };
+
   app.get('/request', async (c) => {
     const session = c.get('session');
     if (!session) return c.redirect('/signin?return=%2Frequest', 302);
     const elsewhere = await requestElsewhere(c, session.uid);
     if (elsewhere) return c.redirect(elsewhere, 302);
+    if (!(await takingRequests(c))) return c.html(requestPages.requestsClosed(nav(c)));
     return c.html(requestPages.requestForm({}, null, captcha(c)));
   });
 
@@ -364,6 +384,7 @@ export function createApp(now: () => number) {
     }
     const elsewhere = await requestElsewhere(c, session.uid);
     if (elsewhere) return c.redirect(elsewhere, 303);
+    if (!(await takingRequests(c))) return c.html(requestPages.requestsClosed(nav(c)), 403);
     const form = await c.req.parseBody();
     const values: Record<string, string> = {};
     for (const key of [

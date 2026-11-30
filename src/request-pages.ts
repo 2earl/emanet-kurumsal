@@ -2,7 +2,7 @@ import { REQUEST_KINDS, REQUEST_VOLUMES, type OwnInvitationRequest } from './cor
 import { REQUEST_ACTION, TURNSTILE_ORIGIN } from './captcha';
 import { card, facts, pageHead, split } from './dash';
 import { icon } from './icons';
-import { data, day, esc, layout } from './pages';
+import { data, day, esc, layout, type Nav } from './pages';
 
 /**
  * Someone signed in without an organization on Emanet (docs/DESIGN.md §21 in emanet-core). Only
@@ -35,6 +35,8 @@ export const REQUEST_ERROR: Record<string, string> = {
   already_requested: 'You have already sent a request. 2earl’s team will answer it by email.',
   too_many_requests: 'You have sent three requests in the last 30 days. Try again later.',
   account_deleted: 'This 2earl account was deleted. Sign in with another account.',
+  preview:
+    'Emanet doesn’t take requests yet: it is a preview. Write to iletisim@emanet.dev and we will tell you when it opens.',
   captcha_missing: 'Complete the check above the button, then send again.',
   captcha_failed: 'The check didn’t pass. Do it again, then send.',
   captcha_unavailable:
@@ -106,6 +108,22 @@ export function noOrganization(
     })}
     ${notice ? `<p class="notice">${esc(notice)}</p>` : ''}
     ${split(main, aside)}`,
+  );
+}
+
+/** While Emanet is a preview (emanet-core docs/DESIGN.md §23), no request is taken. */
+export function requestsClosed(nav: Nav): string {
+  return layout(
+    'Not taking requests yet',
+    nav,
+    `${pageHead({
+      title: 'Not taking requests yet',
+      lede: 'Emanet is a preview: the company that will run it is still being set up, so 2earl can’t take requests or sign agreements yet.',
+    })}
+    ${card({
+      body: `<p>If you want to hear when Emanet opens, write to us.</p>
+        <p><a class="button secondary" href="mailto:iletisim@emanet.dev">${icon('mail')}<span>iletisim@emanet.dev</span></a></p>`,
+    })}`,
   );
 }
 
