@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { forgetPreview } from '../src/preview';
 import { coreHooks, post, request, signIn } from './helpers';
 
 const form = (over: Record<string, string> = {}) => ({
@@ -107,5 +108,28 @@ describe('asking for an invitation', () => {
     }
     // Nothing reached the core.
     expect(await (await page('/', cookie)).text()).not.toContain('We have your request');
+  });
+
+  it('takes no request while Emanet is a preview, and says so on every page', async () => {
+    await coreHooks().testPreview(true);
+    forgetPreview();
+    try {
+      const cookie = await signIn('asker-preview');
+      const home = await (await page('/', cookie)).text();
+      expect(home).toContain('class="preview-note"');
+      const closed = await (await page('/request', cookie)).text();
+      expect(closed).toContain('Not taking requests yet');
+      expect(closed).not.toContain('name="company"');
+      const sent = await post('/request', cookie, form());
+      expect(sent.status).toBe(403);
+      expect(await sent.text()).toContain('Not taking requests yet');
+      const tr = await (await page('/?lang=tr', cookie)).text();
+      expect(tr).toContain('Ön izleme');
+    } finally {
+      await coreHooks().testPreview(false);
+      forgetPreview();
+    }
+    const cookie = await signIn('asker-live');
+    expect(await (await page('/', cookie)).text()).not.toContain('class="preview-note"');
   });
 });

@@ -68,6 +68,7 @@ export async function signIn(uid: string): Promise<string> {
 }
 
 interface CoreTestHooks {
+  testPreview(on: boolean): Promise<void>;
   testAddEvent(orgId: string, type: string, data: Record<string, unknown>): Promise<string>;
   testReset(): Promise<void>;
   testDestroyed(): Promise<[string, number][]>;
