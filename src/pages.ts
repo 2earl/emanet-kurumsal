@@ -202,6 +202,8 @@ export function layout(title: string, nav: Nav, body: string): string {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#f7f7f8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141315" media="(prefers-color-scheme: dark)">
 <title>${esc(title)} · Emanet Kurumsal</title>
 <link rel="stylesheet" href="/app.css">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
@@ -978,8 +980,8 @@ export function keysPage(
   } else if (out) {
     const made = 'created' in out ? out.created : out.added;
     notice = `<div class="notice" role="status"><p><strong>${'created' in out ? 'Key created.' : 'Credential added.'}</strong></p>
-      <p>Client ID: <code translate="no">${esc(made.clientId)}</code></p>
-      ${made.secret ? `<p><strong>Copy the secret now. It won’t be shown again.</strong></p><code class="secret" translate="no">${esc(made.secret)}</code>` : ''}</div>`;
+      <p>Client ID: <code translate="no">${esc(made.clientId)}</code> <button type="button" class="secondary copy-btn" data-copy="${esc(made.clientId)}">Copy</button></p>
+      ${made.secret ? `<p><strong>Copy the secret now. It won’t be shown again.</strong></p><p class="copy-row"><code class="secret" translate="no">${esc(made.secret)}</code> <button type="button" class="secondary copy-btn" data-copy="${esc(made.secret)}">Copy</button></p>` : ''}</div>`;
   }
 
   const keyCard = (k: Key) => {
@@ -1138,7 +1140,7 @@ export function webhooksPage(
   let shown = '';
   if (outcome && 'secret' in outcome) {
     shown = `<div class="notice" role="status"><p><strong>Copy the signing secret now. It won’t be shown again.</strong></p>
-      <code class="secret" translate="no">${esc(outcome.secret)}</code>
+      <p class="copy-row"><code class="secret" translate="no">${esc(outcome.secret)}</code> <button type="button" class="secondary copy-btn" data-copy="${esc(outcome.secret)}">Copy</button></p>
       <p>${
         outcome.rolled
           ? 'For the next 24 hours each request is signed with this secret and with the previous one, so your receiver can switch to it without missing an event.'

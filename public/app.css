@@ -4379,9 +4379,30 @@ button.secondary.danger {
   padding: 0.8rem 1rem;
   border: 1px solid var(--rule, #d8d4cc);
   border-left: 4px solid var(--wait, #9a6412);
-  border-radius: 6px;
-  background: var(--paper, #fff);
+  border-radius: var(--radius-lg, 0.75rem);
+  background: var(--wait-tint, #fbf0dc);
 }
 .preview-note strong {
   margin-right: 0.35rem;
+}
+
+.copy-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.copy-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2rem;
+  padding: 0.25rem 0.65rem;
+  font-size: 0.85rem;
+  vertical-align: middle;
+}
+
+.copy-btn.copied {
+  border-color: var(--good);
+  color: var(--good);
 }
