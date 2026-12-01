@@ -1024,5 +1024,15 @@ export const tr: Catalog = {
       'İşe yaramadığını söylediniz. Eksik kalanı aşağıya yazın.',
     'Yes, it helped': 'Evet, işe yaradı',
     Copy: 'Kopyala',
+    'Creditor portal': 'Kurumsal portal',
+    'Form, CSV or API': 'Form, CSV veya API',
+    'Zero debtor exposure': 'Borçlu bilgisi paylaşılmaz',
+    'Outcome-based billing': 'Sonuç odaklı ücretlendirme',
+    'You pay only for vehicles confirmed in a custodian car park.':
+      'Yalnızca yediemine teslimi doğrulanan araçlar için ödeme yaparsınız.',
+    'Sign in to your organization': 'Kurumunuza giriş yapın',
+    'Single sign-on with 2earl · Two-factor authentication supported':
+      '2earl ile tek oturum açma · İki adımlı doğrulama desteklenir',
+    'New organization?': 'Yeni kurum musunuz?',
   },
 };
