@@ -287,20 +287,49 @@ export function home(): string {
   return layout(
     'Vehicle recovery for creditors',
     { signedIn: false },
-    `<section class="hero with-scene">
-      <div>
-      <h1>Find vehicles that carry your seizure orders.</h1>
-      <p class="lede">Add the vehicles your enforcement files allow you to take. Verified field agents look for them, report them to the police, and follow them to a custodian car park. You see each step, and you pay only for vehicles that reach custody.</p>
-      <p><a class="button" href="/signin">Sign in with 2earl</a></p>
-      <ul class="plain">
-        <li>Upload by form, CSV or API. Get notified by webhook.</li>
-        <li>Agents never see a debtor’s name or debt.</li>
-        <li>Access only for organizations set up by 2earl.</li>
-      </ul>
-      <p class="hint">Your organization isn’t on Emanet yet? <a href="/request">Ask for an invitation</a>.</p>
-      <p class="hint">New to Emanet? <a href="https://emanet.dev">See how it works</a>, or write to <a href="mailto:iletisim@emanet.dev">iletisim@emanet.dev</a>.</p>
+    `<section class="auth-gate auth-split">
+      <div class="auth-copy">
+        <p class="auth-eyebrow">${icon('partners')}<span>Creditor portal</span></p>
+        <h1>Find vehicles that carry your seizure orders.</h1>
+        <p class="lede">Add the vehicles your enforcement files allow you to take. Verified field agents look for them, report them to the police, and follow them to a custodian car park. You see each step, and you pay only for vehicles that reach custody.</p>
+        <ul class="auth-points">
+          <li>
+            <span class="auth-badge">${icon('plug')}</span>
+            <div>
+              <strong>Form, CSV or API</strong>
+              <p>Upload by form, CSV or API. Get notified by webhook.</p>
+            </div>
+          </li>
+          <li>
+            <span class="auth-badge">${icon('privacy')}</span>
+            <div>
+              <strong>Zero debtor exposure</strong>
+              <p>Agents never see a debtor’s name or debt.</p>
+            </div>
+          </li>
+          <li>
+            <span class="auth-badge">${icon('check')}</span>
+            <div>
+              <strong>Outcome-based billing</strong>
+              <p>You pay only for vehicles confirmed in a custodian car park.</p>
+            </div>
+          </li>
+        </ul>
       </div>
-      ${scene('road')}
+      <div class="auth-card">
+        <div class="auth-card-head">
+          <span class="auth-emblem">${icon('lock')}</span>
+          <div>
+            <h2>Sign in to your organization</h2>
+            <p class="hint">Access only for organizations set up by 2earl.</p>
+          </div>
+        </div>
+        <a class="button auth-cta" href="/signin"><span>Sign in with 2earl</span>${icon('arrow')}</a>
+        <p class="auth-trust">${icon('privacy')}<span>Single sign-on with 2earl · Two-factor authentication supported</span></p>
+        <div class="auth-divider"><span>New organization?</span></div>
+        <a class="button secondary auth-secondary" href="/request">Ask for an invitation</a>
+        <p class="auth-foot">New to Emanet? <a href="https://emanet.dev">See how it works</a> · <a href="mailto:iletisim@emanet.dev">iletisim@emanet.dev</a></p>
+      </div>
     </section>`,
   );
 }
