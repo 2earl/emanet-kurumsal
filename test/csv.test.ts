@@ -79,4 +79,16 @@ describe('CSV', () => {
     expect(template).toContain('case.principal');
     expect(parseCases(template, { ...none, case: [money] }).errors).toEqual([]);
   });
+
+  it('rejects partial or out-of-range coordinates instead of turning blank into 0', () => {
+    const csv = [
+      'external_ref,plate,make,model,icra_office,icra_file_no,serh_date,legal_basis,address,district,city,lat,lng',
+      'A,34ABC123,Renault,Clio,Ofis,1,2026-01-01,rehin,X Sk,Kadıköy,İstanbul,41.0,',
+      'B,34ABC124,Renault,Clio,Ofis,2,2026-01-01,rehin,Y Sk,Kadıköy,İstanbul,95.0,29.0',
+      'C,34ABC125,Renault,Clio,Ofis,3,2026-01-01,rehin,Z Sk,Kadıköy,İstanbul,41.0,29.0',
+    ].join('\n');
+    const parsed = parseCases(csv, none);
+    expect(parsed.cases.map((c) => c.external_ref)).toEqual(['C']);
+    expect(parsed.errors.map((e) => e.row)).toEqual([2, 3]);
+  });
 });

@@ -1023,5 +1023,6 @@ export const tr: Catalog = {
     'You said it didn’t help. Write below what is still missing.':
       'İşe yaramadığını söylediniz. Eksik kalanı aşağıya yazın.',
     'Yes, it helped': 'Evet, işe yaradı',
+    Copy: 'Kopyala',
   },
 };

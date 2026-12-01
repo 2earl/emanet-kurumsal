@@ -283,9 +283,16 @@ export function parseCases(
       }
       place = { kind, address: row.address, district: row.district, city: row.city };
       if (row.lat || row.lng) {
-        const lat = Number(row.lat.replace(',', '.'));
-        const lng = Number(row.lng.replace(',', '.'));
-        if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+        const lat = row.lat ? Number(row.lat.replace(',', '.')) : Number.NaN;
+        const lng = row.lng ? Number(row.lng.replace(',', '.')) : Number.NaN;
+        if (
+          !Number.isFinite(lat) ||
+          !Number.isFinite(lng) ||
+          lat < -90 ||
+          lat > 90 ||
+          lng < -180 ||
+          lng > 180
+        ) {
           errors.push({ row: rowNumber, message: 'Latitude and longitude must be numbers.' });
           continue;
         }
