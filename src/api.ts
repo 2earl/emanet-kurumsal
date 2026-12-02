@@ -1,21 +1,34 @@
 import { Hono, type Context } from 'hono';
-import { CASE_STATUSES, core, type CaseStatus, type Result } from './core';
-import { authenticate, type ApiScope } from './keys';
+import { authz, CASE_STATUSES, core, type CaseStatus, type Permission, type Result } from './core';
+import { authenticate, type ApiPrincipal, type ApiScope } from './keys';
 
 /**
  * The creditors' API at /api/v1 (docs/API.md). Authenticated by a login.2earl.com token issued to
- * one of the organization's service accounts (src/keys.ts); every call acts for that organization
- * only. JSON in and out; errors are `{ "error": code, "detail"?: text }`.
+ * one of the organization's service accounts (or an RFC 8693 STS On-Behalf-Of delegation token);
+ * every call acts for that organization only. JSON in and out; errors are `{ "error": code, "detail"?: text }`.
  * `external_ref` is the idempotency key: sending the same case again updates it.
  */
 
 type ApiEnv = {
   Bindings: Env;
-  Variables: { orgId: string; keyId: string; scopes: ApiScope[]; now: number };
+  Variables: {
+    orgId: string;
+    keyId: string;
+    principal: ApiPrincipal;
+    scopes: ApiScope[];
+    now: number;
+  };
 };
 type ApiContext = Context<ApiEnv>;
 
 const MAX_BODY_BYTES = 1_000_000;
+
+const SCOPE_PERMISSION: Record<ApiScope, Permission> = {
+  'emanet:cases.read': 'emanet:cases.read',
+  'emanet:cases.write': 'emanet:cases.write',
+  'emanet:events.read': 'emanet:cases.read',
+  'emanet:invoices.read': 'emanet:cases.read',
+};
 
 /** HTTP status for each core error code. */
 function statusOf(error: string): 400 | 401 | 403 | 404 | 409 | 422 | 429 {
@@ -96,7 +109,7 @@ export function createApi(now: () => number) {
         401,
       );
     }
-    const { success } = await c.env.API_RATE_LIMITER.limit({ key: key.accountId });
+    const { success } = await c.env.API_RATE_LIMITER.limit({ key: key.actorId });
     if (!success) {
       c.header('Retry-After', '60');
       return c.json({ error: 'rate_limited' }, 429);
@@ -112,19 +125,66 @@ export function createApi(now: () => number) {
     }
     c.set('orgId', key.orgId);
     c.set('keyId', key.accountId);
+    c.set('principal', key);
     c.set('scopes', key.scopes);
     await next();
   });
 
-  const allowed = (c: ApiContext, scope: ApiScope) =>
-    c.get('scopes').includes(scope)
-      ? null
-      : c.json({ error: 'insufficient_scope', detail: `This token lacks ${scope}.` }, 403);
+  const allowed = async (c: ApiContext, scope: ApiScope) => {
+    if (!c.get('scopes').includes(scope)) {
+      return c.json({ error: 'insufficient_scope', detail: `This token lacks ${scope}.` }, 403);
+    }
+    const principal = c.get('principal');
+    const action = SCOPE_PERMISSION[scope];
+    const ip = c.req.header('CF-Connecting-IP') ?? null;
+    const az = authz(c.env);
+    if (principal.principalType === 'user') {
+      const permitted = az.check
+        ? (
+            await az.check({
+              subject: { type: 'user', id: principal.accountId },
+              action,
+              orgId: principal.orgId,
+              context: { scopes: principal.scopes, aal2At: principal.aal2At, ip },
+            })
+          ).decision
+        : (
+            await az.permissionsOf({
+              subject: { type: 'user', id: principal.accountId },
+              orgId: principal.orgId,
+              context: { scopes: principal.scopes, aal2At: principal.aal2At, ip },
+            })
+          ).permissions.includes(action);
+      if (!permitted) {
+        return c.json(
+          { error: 'forbidden', detail: 'Your account or policy does not allow this action.' },
+          403,
+        );
+      }
+    } else if (az.checkIam) {
+      const iam = await az.checkIam({
+        subject: { type: 'service_account', id: principal.accountId },
+        action,
+        orgId: principal.orgId,
+        context: { scopes: principal.scopes, ip },
+      });
+      if (iam.decision === 'deny' || iam.boundaryBlocked) {
+        return c.json(
+          { error: 'forbidden', detail: 'An organization policy denies this service account.' },
+          403,
+        );
+      }
+    }
+    return null;
+  };
 
-  const actor = (c: ApiContext) => `service_account:${c.get('keyId')}`;
+  const actor = (c: ApiContext) => {
+    const p = c.get('principal');
+    return p.principalType === 'user' ? `user:${p.accountId}` : `service_account:${p.accountId}`;
+  };
 
   api.get('/schema', async (c) => {
-    const denied = allowed(c, 'emanet:cases.read');
+    const denied = await allowed(c, 'emanet:cases.read');
     if (denied) return denied;
     const [caseFields, vehicleFields, placeFields] = await Promise.all([
       core(c.env).schema(c.get('orgId'), 'case'),
@@ -142,7 +202,7 @@ export function createApi(now: () => number) {
   });
 
   api.post('/cases', async (c) => {
-    const denied = allowed(c, 'emanet:cases.write');
+    const denied = await allowed(c, 'emanet:cases.write');
     if (denied) return denied;
     const body = await readJson(c);
     if (!body.ok || !isObject(body.value)) return c.json({ error: 'invalid_json' }, 400);
@@ -155,7 +215,7 @@ export function createApi(now: () => number) {
   });
 
   api.get('/cases', async (c) => {
-    const denied = allowed(c, 'emanet:cases.read');
+    const denied = await allowed(c, 'emanet:cases.read');
     if (denied) return denied;
     const status = c.req.query('status');
     if (status !== undefined && !CASE_STATUSES.includes(status as CaseStatus)) {
@@ -178,31 +238,31 @@ export function createApi(now: () => number) {
   });
 
   api.get('/cases/:id', async (c) => {
-    const denied = allowed(c, 'emanet:cases.read');
+    const denied = await allowed(c, 'emanet:cases.read');
     if (denied) return denied;
     return reply(c, await core(c.env).getCase(c.get('orgId'), c.req.param('id')));
   });
 
   api.get('/cases/:id/timeline', async (c) => {
-    const denied = allowed(c, 'emanet:cases.read');
+    const denied = await allowed(c, 'emanet:cases.read');
     if (denied) return denied;
     return reply(c, await core(c.env).caseTimeline(c.get('orgId'), c.req.param('id')));
   });
 
   api.get('/invoices', async (c) => {
-    const denied = allowed(c, 'emanet:invoices.read');
+    const denied = await allowed(c, 'emanet:invoices.read');
     if (denied) return denied;
     return reply(c, await core(c.env).invoices(c.get('orgId')));
   });
 
   api.get('/invoices/:id', async (c) => {
-    const denied = allowed(c, 'emanet:invoices.read');
+    const denied = await allowed(c, 'emanet:invoices.read');
     if (denied) return denied;
     return reply(c, await core(c.env).invoice(c.get('orgId'), c.req.param('id')));
   });
 
   api.post('/cases/:id/withdraw', async (c) => {
-    const denied = allowed(c, 'emanet:cases.write');
+    const denied = await allowed(c, 'emanet:cases.write');
     if (denied) return denied;
     const body = await readJson(c);
     if (!body.ok || !isObject(body.value) || typeof body.value.reason !== 'string') {
@@ -221,7 +281,7 @@ export function createApi(now: () => number) {
 
   // No expiry for a case, or back to a normal period: { "standing": true | false }.
   api.post('/cases/:id/standing', async (c) => {
-    const denied = allowed(c, 'emanet:cases.write');
+    const denied = await allowed(c, 'emanet:cases.write');
     if (denied) return denied;
     const body = await readJson(c);
     if (!body.ok || !isObject(body.value) || typeof body.value.standing !== 'boolean') {
@@ -239,7 +299,7 @@ export function createApi(now: () => number) {
   });
 
   api.post('/cases/confirm', async (c) => {
-    const denied = allowed(c, 'emanet:cases.write');
+    const denied = await allowed(c, 'emanet:cases.write');
     if (denied) return denied;
     const body = await readJson(c);
     const ids = body.ok && isObject(body.value) ? body.value.case_ids : undefined;
@@ -250,7 +310,7 @@ export function createApi(now: () => number) {
   });
 
   api.get('/events', async (c) => {
-    const denied = allowed(c, 'emanet:events.read');
+    const denied = await allowed(c, 'emanet:events.read');
     if (denied) return denied;
     const limit = Number(c.req.query('limit') ?? '100') || 100;
     return reply(c, await core(c.env).events(c.get('orgId'), c.req.query('cursor') ?? null, limit));

@@ -604,3 +604,37 @@ describe('one sign-in from emanet.dev', () => {
     expect(html).not.toContain('Emanet Kurumsal</strong>');
   });
 });
+
+describe('OIDC Back-Channel Logout', () => {
+  it('rejects invalid logout tokens and ends matching web sessions on a valid ES256 logout_token', async () => {
+    const cookie = await signIn('member-1');
+    expect((await request('/o/org-1', { headers: { Cookie: cookie } })).status).toBe(200);
+
+    const bad = await request('/oauth/backchannel-logout', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ logout_token: 'not.a.jwt' }),
+    });
+    expect(bad.status).toBe(400);
+
+    const authServer = env.AUTH_SERVER as unknown as {
+      testLogoutToken(args: { sub: string; sid: string; aud: string }): Promise<string>;
+    };
+    const logoutToken = await authServer.testLogoutToken({
+      sub: 'pair-member-1',
+      sid: 'sid-member-1',
+      aud: `${ORIGIN}/oauth/client.json`,
+    });
+    const ok = await request('/oauth/backchannel-logout', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ logout_token: logoutToken }),
+    });
+    expect(ok.status).toBe(200);
+    expect(ok.headers.get('Cache-Control')).toBe('no-store');
+
+    const after = await request('/o/org-1', { headers: { Cookie: cookie } });
+    expect(after.status).toBe(302);
+    expect(after.headers.get('Location')).toMatch(/^\/signin\?return=/);
+  });
+});
