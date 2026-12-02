@@ -59,6 +59,7 @@ const DEFAULTS = {
   auditor: ['emanet:cases.read'],
 };
 const extra = new Map();
+const denies = new Map();
 export class Authorization extends WorkerEntrypoint {
   async permissionsOf({ subject, orgId }) {
     if (this.ctx.props?.service !== 'emanet') throw new Error('bind with props.service');
@@ -72,7 +73,25 @@ export class Authorization extends WorkerEntrypoint {
     const permissions = role ? [...new Set([...DEFAULTS[role], ...given])].sort() : [];
     return { permissions, roles: [], baseRole: role };
   }
+  async check({ subject, action, orgId }) {
+    const denied = denies.get(subject.id + '|' + (orgId ?? '')) ?? [];
+    if (denied.includes(action)) return { decision: false };
+    const { permissions } = await this.permissionsOf({ subject, orgId });
+    return { decision: permissions.includes(action) };
+  }
+  async checkMany({ subject, orgId, evaluations }) {
+    return Promise.all(evaluations.map((e) => this.check({ subject, action: e.action, orgId })));
+  }
+  async checkIam({ subject, action, orgId }) {
+    const denied = denies.get(subject.id + '|' + (orgId ?? '')) ?? [];
+    if (denied.includes(action)) return { decision: 'deny', boundaryBlocked: false };
+    return { decision: 'neutral', boundaryBlocked: false };
+  }
   async testGive(uid, orgId, permissions) { extra.set(uid + '|' + orgId, permissions); }
+  async testDeny(uid, orgId, actions) {
+    if (actions.length === 0) denies.delete(uid + '|' + (orgId ?? ''));
+    else denies.set(uid + '|' + (orgId ?? ''), actions);
+  }
   // Every organization uses Emanet unless a test says otherwise (login's org_services).
   async customer({ orgId }) {
     const status = enrolment.has(orgId) ? enrolment.get(orgId) : 'active';
@@ -154,9 +173,27 @@ export class ServiceAccounts extends WorkerEntrypoint {
     return { ok: true };
   }
 }
+const b64json = (obj) => b64(new TextEncoder().encode(JSON.stringify(obj)));
+let kpPromise;
+const getKeys = () => (kpPromise ??= crypto.subtle.generateKey(
+  { name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']
+));
+async function signJwt(header, payload) {
+  const { privateKey } = await getKeys();
+  const body = b64json(header) + '.' + b64json(payload);
+  const sig = await crypto.subtle.sign(
+    { name: 'ECDSA', hash: 'SHA-256' }, privateKey, new TextEncoder().encode(body)
+  );
+  return body + '.' + b64(sig);
+}
 export default class extends WorkerEntrypoint {
   async fetch(request) {
     const url = new URL(request.url);
+    if (url.pathname === '/.well-known/jwks.json') {
+      const { publicKey } = await getKeys();
+      const jwk = await crypto.subtle.exportKey('jwk', publicKey);
+      return Response.json({ keys: [{ ...jwk, kid: 'test-k1', use: 'sig', alg: 'ES256' }] });
+    }
     if (url.pathname !== '/oauth/token') return new Response('no', { status: 404 });
     const form = await request.formData();
     const code = String(form.get('code'));
@@ -170,7 +207,12 @@ export default class extends WorkerEntrypoint {
       && form.get('client_id') === 'https://kurumsal.emanet.dev/oauth/client.json'
       && b64(digest) === challenge;
     if (!ok) return Response.json({ error: 'invalid_grant' }, { status: 400 });
-    return Response.json({ access_token: 'token-' + uid, token_type: 'Bearer' });
+    const now = Math.floor(Date.now() / 1000);
+    const id_token = await signJwt(
+      { alg: 'ES256', typ: 'JWT', kid: 'test-k1' },
+      { iss: 'https://login.2earl.com', aud: 'https://kurumsal.emanet.dev/oauth/client.json', sub: 'pair-' + uid, sid: 'sid-' + uid, iat: now, exp: now + 300 },
+    );
+    return Response.json({ access_token: 'token-' + uid, token_type: 'Bearer', id_token });
   }
   async validateToken(resource, token) {
     // A service account's token: "sa|<account>|<org>|<scope+scope>"; "sa|down…" plays login down.
@@ -180,10 +222,22 @@ export default class extends WorkerEntrypoint {
       return { audience: resource, scope: (scopes ?? '').split('+'), userId: uid,
         props: { uid, kind: 'service_account', org } };
     }
+    if (token.startsWith('obo|')) {
+      const [, uid, actSub, org, scopes] = token.split('|');
+      return { audience: resource, scope: (scopes ?? '').split('+'), userId: uid,
+        props: { uid, org, act: { sub: actSub } } };
+    }
     if (!token.startsWith('token-')) return null;
     const uid = token.slice(6);
     return { audience: resource, scope: ['emanet:partner'],
       props: { uid: base(uid), aal2At: uid.endsWith('!aal2') ? Math.floor(Date.now() / 1000) - 60 : null } };
+  }
+  async testLogoutToken({ sub, sid, aud }) {
+    const now = Math.floor(Date.now() / 1000);
+    return signJwt(
+      { alg: 'ES256', typ: 'logout+jwt', kid: 'test-k1' },
+      { iss: 'https://login.2earl.com', aud, sub, sid, iat: now, jti: crypto.randomUUID(), events: { 'http://schemas.openid.net/event/backchannel-logout': {} } },
+    );
   }
 }
 `;

@@ -204,18 +204,35 @@ interface Validated {
   audience: string | string[];
   scope: string[];
   userId: string;
-  props: { uid: string; kind?: string; org?: string };
+  props: {
+    uid: string;
+    kind?: string;
+    org?: string;
+    aal2At?: number | null;
+    act?: { sub: string; act?: unknown };
+  };
+}
+
+export interface ApiPrincipal {
+  principalType: 'service_account' | 'user';
+  accountId: string;
+  actorId: string;
+  orgId: string;
+  scopes: ApiScope[];
+  aal2At: number | null;
+  delegatedBy: string | null;
 }
 
 /**
- * The service account behind an `Authorization: Bearer …` header: a login token for this site,
- * issued to a service account (never a person's token: people use the pages). Null otherwise.
+ * The caller behind an `Authorization: Bearer …` header: either a login token issued directly
+ * to a service account, or an RFC 8693 STS On-Behalf-Of (`act`) delegated token where a service
+ * account acts for an organization member. Direct human tokens without `act` are rejected.
  * Throws when login can't be reached, so the caller answers 503, not 401.
  */
 export async function authenticate(
   env: Env,
   header: string | undefined,
-): Promise<{ accountId: string; orgId: string; scopes: ApiScope[] } | null> {
+): Promise<ApiPrincipal | null> {
   const token = /^Bearer (\S{20,4096})$/.exec(header ?? '')?.[1];
   if (!token) return null;
   const login = env.AUTH_SERVER as unknown as {
@@ -224,11 +241,17 @@ export async function authenticate(
   const validated = await login.validateToken(env.SITE_ORIGIN, token);
   if (!validated) return null;
   const audience = [validated.audience].flat();
-  const { kind, org, uid } = validated.props;
-  if (!audience.includes(env.SITE_ORIGIN) || kind !== 'service_account' || !org) return null;
+  const { kind, org, uid, aal2At, act } = validated.props;
+  if (!audience.includes(env.SITE_ORIGIN) || !org) return null;
+  const delegatedBy = typeof act?.sub === 'string' && act.sub ? act.sub : null;
+  if (kind !== 'service_account' && !delegatedBy) return null;
   return {
+    principalType: kind === 'service_account' ? 'service_account' : 'user',
     accountId: uid,
+    actorId: delegatedBy ?? uid,
     orgId: org,
     scopes: API_SCOPES.filter((s) => validated.scope.includes(s)),
+    aal2At: aal2At ?? null,
+    delegatedBy,
   };
 }

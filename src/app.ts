@@ -6,14 +6,17 @@ import {
   SESSION_ABSOLUTE_SECONDS,
   SIGNIN_TTL_SECONDS,
   SignInError,
+  clientId,
   clientMetadata,
   createWebSession,
   currentSession,
+  endSessionsByOidc,
   endWebSession,
   finishSignIn,
   hasFreshSecondFactor,
   startSignIn,
 } from './auth';
+import { verifyLogoutToken } from './oidc-jwt';
 import {
   CASE_STATUSES,
   type CaseView,
@@ -231,7 +234,7 @@ export function createApp(now: () => number) {
       'session',
       await currentSession(c.env, c.get('now'), readCookie(c.req.header('Cookie'), SESSION_COOKIE)),
     );
-    if (c.req.method === 'POST' && !isSameOrigin(c)) {
+    if (c.req.method === 'POST' && c.req.path !== '/oauth/backchannel-logout' && !isSameOrigin(c)) {
       return c.html(
         pages.problem(
           { signedIn: false },
@@ -491,7 +494,7 @@ export function createApp(now: () => number) {
       );
     }
     try {
-      const { uid, aal2At, returnTo } = await finishSignIn(c.env, c.get('now'), {
+      const { uid, aal2At, returnTo, oidcSub, oidcSid } = await finishSignIn(c.env, c.get('now'), {
         cookieValue: readCookie(c.req.header('Cookie'), SIGNIN_COOKIE),
         state: c.req.query('state') ?? null,
         code: c.req.query('code') ?? null,
@@ -502,7 +505,7 @@ export function createApp(now: () => number) {
       setCookie(
         c,
         SESSION_COOKIE,
-        await createWebSession(c.env, c.get('now'), uid, aal2At),
+        await createWebSession(c.env, c.get('now'), uid, aal2At, oidcSub, oidcSid),
         SESSION_ABSOLUTE_SECONDS,
       );
       return c.redirect(safeReturnTo(returnTo) ?? '/', 302);
@@ -516,6 +519,21 @@ export function createApp(now: () => number) {
     }
   });
 
+  app.post('/oauth/backchannel-logout', async (c) => {
+    const body = await c.req.parseBody();
+    const token = typeof body.logout_token === 'string' ? body.logout_token : '';
+    const claims = token
+      ? await verifyLogoutToken(c.env, token, clientId(c.env), c.get('now'))
+      : null;
+    if (!claims) {
+      c.header('Cache-Control', 'no-store');
+      return c.json({ error: 'invalid_request' }, 400);
+    }
+    await endSessionsByOidc(c.env, claims);
+    c.header('Cache-Control', 'no-store');
+    return c.body(null, 200);
+  });
+
   app.post('/signout', async (c) => {
     const session = c.get('session');
     if (session) await endWebSession(c.env, session);
@@ -525,25 +543,44 @@ export function createApp(now: () => number) {
 
   // ---- An organization's pages ----------------------------------------------------------------
 
+  const ORG_PERMISSIONS: readonly Permission[] = [
+    'emanet:cases.read',
+    'emanet:cases.write',
+    'emanet:integrations.manage',
+  ];
+
   /**
    * Every /o/:org page: a signed-in member of the login organization, which 2earl has set up as
-   * an active partner. Read live on every request, so a removed member loses access at once.
+   * an active partner. Read live on every request, so a removed member or IAM policy change loses
+   * access at once.
    */
   const orgGate = async (c: AppContext, next: () => Promise<void>) => {
     const session = c.get('session');
     if (!session) return c.redirect(`/signin?return=${encodeURIComponent(c.req.path)}`, 302);
     const orgId = c.req.param('org') ?? '';
+    const az = authz(c.env);
+    const context = { aal2At: session.aal2At, ip: c.req.header('CF-Connecting-IP') ?? null };
     const [role, partner, memberships, granted, customer] = await Promise.all([
       orgs(c.env).roleOf(orgId, session.uid),
       core(c.env).partner(orgId),
       orgs(c.env).membershipsOf(session.uid),
-      authz(c.env).permissionsOf({
-        subject: { type: 'user', id: session.uid },
-        orgId,
-        // For roles an organization limited to a recent second factor or to its networks.
-        context: { aal2At: session.aal2At, ip: c.req.header('CF-Connecting-IP') ?? null },
-      }),
-      authz(c.env).customer({ orgId }),
+      az.checkMany
+        ? az
+            .checkMany({
+              subject: { type: 'user', id: session.uid },
+              orgId,
+              evaluations: ORG_PERMISSIONS.map((action) => ({ action })),
+              context,
+            })
+            .then((decisions) => ({
+              permissions: ORG_PERMISSIONS.filter((_, i) => decisions[i]?.decision === true),
+            }))
+        : az.permissionsOf({
+            subject: { type: 'user', id: session.uid },
+            orgId,
+            context,
+          }),
+      az.customer({ orgId }),
     ]);
     if (!role || !partner.ok) {
       return c.html(

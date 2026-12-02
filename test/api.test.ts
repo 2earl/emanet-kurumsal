@@ -132,4 +132,34 @@ describe('API', () => {
     ).json<{ events: unknown[] }>();
     expect(after.events).toHaveLength(0);
   });
+
+  it('accepts RFC 8693 STS on-behalf-of tokens and enforces live IAM allow/deny policies', async () => {
+    const authz = (await import('cloudflare:workers')).env.AUTHZ as unknown as {
+      testDeny(uid: string, orgId: string, actions: string[]): Promise<void>;
+    };
+
+    // An auditor delegated via a service account (obo|auditor-1|sa_test0000000001|org-1|...)
+    // can read cases, but cannot write even if the token carries emanet:cases.write.
+    const auditorObo = `obo|auditor-1|sa_test0000000001|org-1|emanet:cases.read+emanet:cases.write`;
+    expect((await api('/cases', auditorObo)).status).toBe(200);
+    const auditorWrite = await api('/cases', auditorObo, { method: 'POST', body: caseJson() });
+    expect(auditorWrite.status).toBe(403);
+    expect(await auditorWrite.json()).toMatchObject({ error: 'forbidden' });
+
+    // A member delegated via OBO can write cases.
+    const memberObo = `obo|member-1|sa_test0000000001|org-1|emanet:cases.read+emanet:cases.write`;
+    expect((await api('/cases', memberObo, { method: 'POST', body: caseJson() })).status).toBe(200);
+
+    // An explicit IAM Deny policy on the service account blocks writes immediately.
+    const sa = token();
+    await authz.testDeny('sa_test0000000001', 'org-1', ['emanet:cases.write']);
+    try {
+      const denied = await api('/cases', sa, { method: 'POST', body: caseJson() });
+      expect(denied.status).toBe(403);
+      expect(await denied.json()).toMatchObject({ error: 'forbidden' });
+      expect((await api('/cases', sa)).status).toBe(200);
+    } finally {
+      await authz.testDeny('sa_test0000000001', 'org-1', []);
+    }
+  });
 });

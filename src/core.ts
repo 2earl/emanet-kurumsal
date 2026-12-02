@@ -540,11 +540,34 @@ export const orgs = (env: Env): OrganizationDirectory =>
  * them. Read live on every request, never cached.
  */
 export type Permission = 'emanet:cases.read' | 'emanet:cases.write' | 'emanet:integrations.manage';
+export interface AuthorizationContext {
+  scopes?: string[];
+  aal2At?: number | null;
+  ip?: string | null;
+}
 export interface Authorization {
+  check?(query: {
+    subject: { type: 'user' | 'service_account'; id: string };
+    action: string;
+    orgId?: string | null;
+    context?: AuthorizationContext;
+  }): Promise<{ decision: boolean }>;
+  checkMany?(query: {
+    subject: { type: 'user' | 'service_account'; id: string };
+    orgId?: string | null;
+    evaluations: { action: string }[];
+    context?: AuthorizationContext;
+  }): Promise<{ decision: boolean }[]>;
+  checkIam?(query: {
+    subject: { type: 'user' | 'service_account'; id: string };
+    action: string;
+    orgId?: string | null;
+    context?: AuthorizationContext;
+  }): Promise<{ decision: 'allow' | 'deny' | 'neutral'; boundaryBlocked: boolean }>;
   permissionsOf(query: {
     subject: { type: 'user' | 'service_account'; id: string };
     orgId?: string;
-    context?: { scopes?: string[]; aal2At?: number | null; ip?: string | null };
+    context?: AuthorizationContext;
   }): Promise<{ permissions: string[]; roles: string[]; baseRole: string | null }>;
   /**
    * Whether the organization uses Emanet in login (login DESIGN §4.35): 2earl staff turn the app
