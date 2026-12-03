@@ -588,9 +588,21 @@ export interface OrganizationProvisioning {
     name: string;
     invitedBy: string;
     service: string;
+    /** The application: login answers a repeated request with the organization it made. */
+    ref?: string;
   }): Promise<
     | { ok: true; orgId: string }
-    | { ok: false; reason: 'no_account' | 'wrong_address' | 'not_staff' | 'invalid_name' | 'full' }
+    | {
+        ok: false;
+        reason:
+          | 'no_account'
+          | 'wrong_address'
+          | 'not_staff'
+          | 'invalid_name'
+          | 'full'
+          | 'wrong_service'
+          | 'ref_used';
+      }
   >;
 }
 export const provisioning = (env: Env): OrganizationProvisioning =>

@@ -50,7 +50,13 @@
     // Which organizations a person belongs to, and their role in each (login DESIGN §4.14).
     { "binding": "ORGS", "service": "login", "entrypoint": "OrganizationDirectory" },
     // Creates an invited company's organization (docs/DESIGN.md §5, Onboarding).
-    { "binding": "ORG_PROVISIONING", "service": "login", "entrypoint": "OrganizationProvisioning" },
+    // props: login lets this binding act for Emanet only (login DESIGN §4.40).
+    {
+      "binding": "ORG_PROVISIONING",
+      "service": "login",
+      "entrypoint": "OrganizationProvisioning",
+      "props": { "service": "emanet" },
+    },
     // What each person may do here: their role's permissions and any role the organization
     // gave them (login docs/AUTHORIZATION.md). Answers only about Emanet's own permissions.
     {
