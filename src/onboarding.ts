@@ -139,6 +139,9 @@ export function registerOnboarding(app: Hono<AppEnv>, nav: (c: AppContext) => Na
       name: text(form.name),
       invitedBy: o.invited_by,
       service: 'emanet',
+      // One application makes one organization: if linking it below fails, the next try gets
+      // the same organization back instead of a second one (login DESIGN §4.40).
+      ref: o.id,
     });
     if (!created.ok) return fail(created.reason);
     const linked = await core(c.env).linkOnboardingOrganization(o.id, uid(c), created.orgId);
