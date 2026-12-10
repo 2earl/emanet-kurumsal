@@ -187,37 +187,65 @@ export function reportPage(nav: Nav, r: Report): string {
   return layout(
     'Reports',
     { ...nav, current: 'reports' },
-    `<h1>Reports</h1>
-     <div class="counts">
-       <div><strong translate="no">${String(r.open)}</strong><span>Open cases</span></div>
-       <div><strong translate="no">${String(r.delivered_total)}</strong><span>In custody, last 12 months</span></div>
-       <div><strong>${rate}</strong><span>Recovery rate</span></div>
-       <div><strong>${perVehicle(feesTotal, deliveredInMonths)}</strong><span>Cost per vehicle in custody</span></div>
-     </div>
+    `${pageHead({
+      title: 'Reports',
+      ...(r.months.length
+        ? {
+            actions: `<a class="button secondary" href="/o/${esc(org.id)}/reports.csv">${icon('download')}<span>Download CSV</span></a>`,
+          }
+        : {}),
+    })}
+     ${stats([
+       stat({
+         label: 'Open cases',
+         value: String(r.open),
+         tone: r.open > 0 ? 'info' : 'quiet',
+         icon: icon('folder'),
+       }),
+       stat({
+         label: 'In custody, last 12 months',
+         value: String(r.delivered_total),
+         tone: r.delivered_total > 0 ? 'good' : 'quiet',
+         icon: icon('check'),
+       }),
+       stat({
+         label: 'Recovery rate',
+         value: rate,
+         tone: r.recovery_rate !== null ? 'good' : 'quiet',
+         icon: icon('chart'),
+       }),
+       stat({
+         label: 'Cost per vehicle in custody',
+         value: perVehicle(feesTotal, deliveredInMonths),
+         tone: deliveredInMonths > 0 ? 'info' : 'quiet',
+         icon: icon('invoice'),
+       }),
+     ])}
      <p class="hint">Recovery rate: vehicles in custody out of all cases closed in the last 12 months (in custody, withdrawn or expired). Cost per vehicle: the fees before VAT divided by the vehicles that reached custody; you pay nothing for the others.</p>
-     <h2>By month</h2>
-     ${
-       r.months.length
-         ? `<table><thead><tr><th>Month</th><th class="num">Added</th><th class="num">In custody</th><th class="num">Withdrawn</th><th class="num">Expired</th><th class="num">Fees</th><th class="num">Per vehicle</th><th class="num">Days to custody</th></tr></thead><tbody>${r.months
+     ${card({
+       title: 'By month',
+       flush: true,
+       body: r.months.length
+         ? `<div class="table-wrap"><table><thead><tr><th>Month</th><th class="num">Added</th><th class="num">In custody</th><th class="num">Withdrawn</th><th class="num">Expired</th><th class="num">Fees</th><th class="num">Per vehicle</th><th class="num">Days to custody</th></tr></thead><tbody>${r.months
              .map(
                (m) =>
                  `<tr><td translate="no">${esc(m.month)}</td><td class="num" translate="no">${String(m.added)}</td><td class="num" translate="no">${String(m.delivered)}</td><td class="num" translate="no">${String(m.withdrawn)}</td><td class="num" translate="no">${String(m.expired)}</td><td class="num">${lira(m.fees_kurus)}</td><td class="num">${perVehicle(m.fees_kurus, m.delivered)}</td><td class="num" translate="no">${m.days_to_custody === null ? '—' : String(m.days_to_custody)}</td></tr>`,
              )
-             .join('')}</tbody></table>
-           <p><a class="button secondary" href="/o/${esc(org.id)}/reports.csv">Download CSV</a></p>`
-         : '<p class="panel">Nothing in the last 12 months yet.</p>'
-     }
-     <h2>By city</h2>
-     ${
-       r.by_city.length
-         ? `<table><thead><tr><th>City</th><th class="num">Open</th><th class="num">In custody</th></tr></thead><tbody>${r.by_city
+             .join('')}</tbody></table></div>`
+         : '<p class="panel">Nothing in the last 12 months yet.</p>',
+     })}
+     ${card({
+       title: 'By city',
+       flush: true,
+       body: r.by_city.length
+         ? `<div class="table-wrap"><table><thead><tr><th>City</th><th class="num">Open</th><th class="num">In custody</th></tr></thead><tbody>${r.by_city
              .map(
                (c) =>
                  `<tr><td>${data(c.city)}</td><td class="num" translate="no">${String(c.open)}</td><td class="num" translate="no">${String(c.delivered)}</td></tr>`,
              )
-             .join('')}</tbody></table>`
-         : '<p class="panel">No places given yet.</p>'
-     }`,
+             .join('')}</tbody></table></div>`
+         : '<p class="panel">No places given yet.</p>',
+     })}`,
   );
 }
 
