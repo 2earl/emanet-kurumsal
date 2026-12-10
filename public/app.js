@@ -413,6 +413,25 @@
       for (const submit of submits) submit.classList.toggle('is-waiting', !ready);
     };
     input.addEventListener('change', show);
+    field.addEventListener('dragenter', (event) => {
+      event.preventDefault();
+      field.classList.add('is-dragover');
+    });
+    field.addEventListener('dragover', (event) => {
+      event.preventDefault();
+      field.classList.add('is-dragover');
+    });
+    field.addEventListener('dragleave', (event) => {
+      if (!field.contains(event.relatedTarget)) field.classList.remove('is-dragover');
+    });
+    field.addEventListener('drop', (event) => {
+      event.preventDefault();
+      field.classList.remove('is-dragover');
+      const dropped = event.dataTransfer?.files;
+      if (!dropped?.length) return;
+      input.files = dropped;
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    });
     form.addEventListener('submit', (event) => {
       if (event.defaultPrevented || !form.checkValidity()) return;
       // One tap, one upload: a slow network invites a second tap.
@@ -461,4 +480,502 @@
       );
     });
   });
+})();
+
+// 2earl theme switcher: Auto (device) / Light / Dark, persisted in localStorage.
+(() => {
+  const KEY = 'emanet.theme';
+  const MODES = ['auto', 'light', 'dark'];
+  const tr = document.documentElement.lang === 'tr';
+  const labels = {
+    auto: tr ? 'Tema: Otomatik' : 'Theme: Auto',
+    light: tr ? 'Tema: Açık' : 'Theme: Light',
+    dark: tr ? 'Tema: Koyu' : 'Theme: Dark',
+  };
+  const icons = {
+    auto: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M12 7l5 5-5 5"/></svg>',
+    light:
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
+    dark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>',
+  };
+  const read = () => {
+    try {
+      const saved = window.localStorage.getItem(KEY);
+      return saved && MODES.includes(saved) ? saved : 'auto';
+    } catch {
+      return 'auto';
+    }
+  };
+  const apply = (mode) => {
+    if (mode === 'auto') document.documentElement.removeAttribute('data-theme');
+    else document.documentElement.dataset.theme = mode;
+    const isDark =
+      mode === 'dark' ||
+      (mode === 'auto' && window.matchMedia?.('(prefers-color-scheme: dark)').matches);
+    for (const meta of document.querySelectorAll('meta[name="theme-color"]')) {
+      meta.setAttribute('content', isDark ? '#141315' : '#f7f7f8');
+    }
+  };
+  let current = read();
+  apply(current);
+
+  const railAccount = document.querySelector('.rail .account');
+  if (!railAccount) return;
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'theme-btn';
+  const sync = () => {
+    btn.setAttribute('aria-label', labels[current]);
+    btn.setAttribute('title', labels[current]);
+    btn.innerHTML = `${icons[current]}<span>${labels[current]}</span>`;
+  };
+  btn.addEventListener('click', () => {
+    current = MODES[(MODES.indexOf(current) + 1) % MODES.length];
+    try {
+      window.localStorage.setItem(KEY, current);
+    } catch {
+      // Private browsing: applies for this view only.
+    }
+    apply(current);
+    sync();
+  });
+  railAccount.prepend(btn);
+  sync();
+})();
+
+// Mobile menu drawer: close on Escape or outside tap.
+(() => {
+  const menu = document.querySelector('.rail .menu');
+  if (!menu) return;
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && menu.open) {
+      menu.open = false;
+      menu.querySelector('summary')?.focus();
+    }
+  });
+  document.addEventListener('click', (event) => {
+    if (!menu.open) return;
+    const target = event.target;
+    if (target instanceof window.Node && !target.closest?.('.rail')) {
+      menu.open = false;
+    }
+  });
+})();
+
+// Keyboard shortcuts: / focuses search; j and k step through table rows.
+(() => {
+  const typing = (target) =>
+    target instanceof window.HTMLElement &&
+    (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
+  for (const link of document.querySelectorAll(
+    'table.cases td.c-plate a[href], tbody td:first-child a[href]',
+  )) {
+    if (!link.hasAttribute('data-row')) link.setAttribute('data-row', '');
+  }
+  document.addEventListener('keydown', (event) => {
+    if (event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey) return;
+    if (typing(event.target)) return;
+    if (event.key === '/') {
+      const search =
+        document.querySelector('.topbar form[role="search"] input[name="q"]') ||
+        document.querySelector('form[role="search"] input[name="q"]');
+      if (search) {
+        event.preventDefault();
+        search.focus();
+      }
+      return;
+    }
+    if (event.key !== 'j' && event.key !== 'k') return;
+    const rows = Array.from(document.querySelectorAll('a[data-row]'));
+    if (rows.length === 0) return;
+    event.preventDefault();
+    const at = rows.indexOf(document.activeElement);
+    const to =
+      at === -1
+        ? event.key === 'j'
+          ? 0
+          : rows.length - 1
+        : Math.min(rows.length - 1, Math.max(0, at + (event.key === 'j' ? 1 : -1)));
+    rows[to].focus();
+    rows[to].closest('tr')?.scrollIntoView({ block: 'nearest' });
+  });
+})();
+
+// Command palette (Cmd+K / Ctrl+K) for quick navigation, status filters, actions, and case lookup.
+(() => {
+  const navLinks = Array.from(document.querySelectorAll('.rail nav a[href]'));
+  const searchForm = document.querySelector('.topbar form[role="search"]');
+  if (navLinks.length === 0 && !searchForm) return;
+  const tr = document.documentElement.lang === 'tr';
+  const fold = (s) =>
+    s
+      .toLocaleLowerCase('tr-TR')
+      .replace(/ı/g, 'i')
+      .normalize('NFD')
+      .replace(/\p{M}/gu, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+  if (searchForm) {
+    const label = searchForm.querySelector('label');
+    if (label && !label.querySelector('.search-kbd')) {
+      const kbdBtn = document.createElement('button');
+      kbdBtn.type = 'button';
+      kbdBtn.className = 'search-kbd';
+      kbdBtn.textContent = /Mac|iPhone|iPad/i.test(window.navigator?.platform || '')
+        ? '⌘K'
+        : 'Ctrl+K';
+      kbdBtn.setAttribute(
+        'aria-label',
+        tr ? 'Komut paletini aç (⌘K)' : 'Open command palette (⌘K)',
+      );
+      kbdBtn.addEventListener('click', () => openPalette());
+      label.append(kbdBtn);
+    }
+  }
+
+  const items = [];
+  for (const a of navLinks) {
+    let group = tr ? 'Bölümler' : 'Sections';
+    let prev = a.previousElementSibling;
+    while (prev) {
+      if (prev.classList.contains('group')) {
+        group = prev.textContent.trim();
+        break;
+      }
+      prev = prev.previousElementSibling;
+    }
+    const label = (a.querySelector('span')?.textContent || a.textContent || '').trim();
+    const icon = a.querySelector('svg')?.outerHTML || '';
+    items.push({
+      group,
+      label,
+      key: fold(`${group} ${label}`),
+      icon,
+      run: () => {
+        if (a.target === '_blank') window.open(a.href, '_blank', 'noopener');
+        else window.location.assign(a.href);
+      },
+    });
+  }
+  for (const tab of document.querySelectorAll('.tabs a[href]')) {
+    const label = tab.textContent.replace(/\s+/g, ' ').trim();
+    items.push({
+      group: tr ? 'Görünümler' : 'Views',
+      label,
+      key: fold(label),
+      icon: '',
+      run: () => window.location.assign(tab.href),
+    });
+  }
+  for (const act of document.querySelectorAll(
+    '.page-actions a.button[href], .topbar .tools a.button[href]',
+  )) {
+    const label = act.textContent.replace(/\s+/g, ' ').trim();
+    if (!label) continue;
+    items.push({
+      group: tr ? 'İşlemler' : 'Actions',
+      label,
+      key: fold(label),
+      icon: act.querySelector('svg')?.outerHTML || '',
+      run: () => window.location.assign(act.href),
+    });
+  }
+
+  const dialog = document.createElement('dialog');
+  dialog.className = 'cmd-dialog';
+  dialog.setAttribute('closedby', 'any');
+  dialog.setAttribute('aria-label', tr ? 'Komut paleti' : 'Command palette');
+  dialog.innerHTML = `<div class="cmd-head">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg>
+      <input type="search" autocomplete="off" spellcheck="false" placeholder="${tr ? 'Sayfaya git veya plaka, şasi no, referans ara…' : 'Jump to page or find plate, VIN, reference…'}">
+      <button type="button" class="secondary cmd-close">${tr ? 'Kapat' : 'Esc'}</button>
+    </div>
+    <ul class="cmd-list" role="listbox"></ul>`;
+  document.body.append(dialog);
+
+  if (!('closedBy' in window.HTMLDialogElement.prototype)) {
+    let pressedOutside = false;
+    const outside = (e) => {
+      const r = dialog.getBoundingClientRect();
+      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+    };
+    dialog.addEventListener('pointerdown', (e) => {
+      pressedOutside = outside(e);
+    });
+    dialog.addEventListener('pointerup', (e) => {
+      if (pressedOutside && outside(e)) dialog.close();
+    });
+  }
+
+  const input = dialog.querySelector('input');
+  const list = dialog.querySelector('.cmd-list');
+  const closeBtn = dialog.querySelector('.cmd-close');
+  let active = 0;
+  let visible = [];
+
+  const highlight = (idx) => {
+    const els = list.querySelectorAll('[role="option"]');
+    els.forEach((el) => el.classList.remove('is-active'));
+    if (els.length === 0) {
+      active = -1;
+      return;
+    }
+    active = Math.max(0, Math.min(idx, els.length - 1));
+    els[active].classList.add('is-active');
+    els[active].scrollIntoView({ block: 'nearest' });
+  };
+
+  const render = () => {
+    const raw = input.value.trim();
+    const q = fold(raw);
+    const words = q ? q.split(' ') : [];
+    const matched = items.filter((item) => words.every((w) => item.key.includes(w)));
+    visible = [...matched];
+    if (raw.length >= 2 && searchForm) {
+      const action = searchForm.getAttribute('action');
+      if (action) {
+        visible.unshift({
+          group: tr ? 'Ara' : 'Search',
+          label: tr
+            ? `“${raw}” için plaka, şasi no veya referans ara`
+            : `Find plate, VIN or reference “${raw}”`,
+          sub: '↵',
+          key: q,
+          icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg>',
+          run: () =>
+            window.location.assign(
+              `${action}?${new window.URLSearchParams({ q: raw }).toString()}`,
+            ),
+        });
+      }
+    }
+    list.replaceChildren();
+    if (visible.length === 0) {
+      const li = document.createElement('li');
+      li.className = 'cmd-empty';
+      li.textContent = tr ? 'Eşleşen sonuç yok.' : 'No matching command.';
+      list.append(li);
+      active = -1;
+      return;
+    }
+    let lastGroup = '';
+    visible.forEach((item, idx) => {
+      if (item.group !== lastGroup) {
+        lastGroup = item.group;
+        const g = document.createElement('li');
+        g.className = 'cmd-group';
+        g.textContent = item.group;
+        list.append(g);
+      }
+      const li = document.createElement('li');
+      li.className = 'cmd-item';
+      li.setAttribute('role', 'option');
+      li.innerHTML = `${item.icon}<span></span>${item.sub ? `<span class="cmd-item-sub"><kbd>${item.sub}</kbd></span>` : ''}`;
+      li.querySelector('span').textContent = item.label;
+      li.addEventListener('click', () => {
+        dialog.close();
+        item.run();
+      });
+      li.addEventListener('mouseenter', () => highlight(idx));
+      list.append(li);
+    });
+    highlight(0);
+  };
+
+  function openPalette() {
+    input.value = '';
+    render();
+    dialog.showModal();
+    input.focus();
+  }
+
+  closeBtn.addEventListener('click', () => dialog.close());
+  input.addEventListener('input', render);
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      highlight(active + 1 < visible.length ? active + 1 : 0);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      highlight(active > 0 ? active - 1 : visible.length - 1);
+    } else if (e.key === 'Enter' && visible[active]) {
+      e.preventDefault();
+      const chosen = visible[active];
+      dialog.close();
+      chosen.run();
+    }
+  });
+  document.addEventListener('keydown', (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      if (dialog.open) dialog.close();
+      else openPalette();
+    }
+  });
+})();
+
+// Batch case confirmation: Select-all checkbox + live selected count + zero-selection guard.
+(() => {
+  const tr = document.documentElement.lang === 'tr';
+  for (const form of document.querySelectorAll('form[action$="/cases/confirm"]')) {
+    const boxes = Array.from(form.querySelectorAll('input[type="checkbox"][name="case_ids"]'));
+    const submit = form.querySelector('.card-foot button[type="submit"]');
+    const foot = form.querySelector('.card-foot');
+    if (boxes.length === 0 || !submit || !foot) continue;
+
+    const badge = document.createElement('span');
+    badge.className = 'batch-count';
+    badge.setAttribute('translate', 'no');
+    const footActions = foot.querySelector('.foot-actions');
+    if (footActions) footActions.prepend(badge);
+    else submit.before(badge);
+
+    const pickHeader = form.querySelector('table.cases.selectable thead th.pick');
+    let master = null;
+    if (pickHeader) {
+      master = document.createElement('input');
+      master.type = 'checkbox';
+      master.setAttribute('aria-label', tr ? 'Tümünü seç' : 'Select all');
+      pickHeader.replaceChildren(master);
+      master.addEventListener('change', () => {
+        for (const box of boxes) box.checked = master.checked;
+        sync();
+      });
+    }
+
+    const sync = () => {
+      const n = boxes.filter((b) => b.checked).length;
+      submit.disabled = n === 0;
+      badge.hidden = n === 0;
+      badge.textContent = tr ? `${n} seçili` : `${n} selected`;
+      if (master) {
+        master.checked = n === boxes.length;
+        master.indeterminate = n > 0 && n < boxes.length;
+      }
+    };
+    form.addEventListener('change', sync);
+    sync();
+  }
+})();
+
+// Sortable & interactive data tables (Modern Web Guidance sortable-table + whole-row target).
+(() => {
+  const tr = document.documentElement.lang === 'tr';
+  const collator = new window.Intl.Collator(tr ? 'tr-TR' : 'en', {
+    numeric: true,
+    sensitivity: 'base',
+  });
+  const live = document.createElement('div');
+  live.className = 'visually-hidden';
+  live.setAttribute('role', 'status');
+  document.body.append(live);
+
+  for (const wrap of document.querySelectorAll('.table-wrap')) {
+    if (!wrap.hasAttribute('tabindex')) wrap.setAttribute('tabindex', '0');
+    if (!wrap.hasAttribute('role')) wrap.setAttribute('role', 'region');
+    if (!wrap.hasAttribute('aria-label') && !wrap.hasAttribute('aria-labelledby')) {
+      const heading = wrap.closest('section.card')?.querySelector('.card-head h2');
+      wrap.setAttribute('aria-label', heading?.textContent?.trim() || (tr ? 'Tablo' : 'Table'));
+    }
+  }
+
+  const parseNumber = (text) => {
+    const cleaned = text.replace(/[₺%\s]/g, '');
+    if (!/^-?[\d.,]+$/.test(cleaned)) return NaN;
+    if (cleaned.includes(',') && cleaned.includes('.')) {
+      return Number(
+        cleaned.lastIndexOf(',') > cleaned.lastIndexOf('.')
+          ? cleaned.replace(/\./g, '').replace(',', '.')
+          : cleaned.replace(/,/g, ''),
+      );
+    }
+    if (cleaned.includes(',')) {
+      const parts = cleaned.split(',');
+      return Number(parts[1]?.length === 2 ? cleaned.replace(',', '.') : cleaned.replace(/,/g, ''));
+    }
+    return Number(cleaned);
+  };
+
+  const cellValue = (cell, numeric) => {
+    if (!cell) return numeric ? -Infinity : '';
+    const time = cell.querySelector('time[datetime]');
+    if (time) return time.getAttribute('datetime') || '';
+    const raw = cell.textContent.trim();
+    if (!numeric) return raw;
+    const n = parseNumber(raw);
+    return Number.isFinite(n) ? n : -Infinity;
+  };
+
+  for (const table of document.querySelectorAll('table')) {
+    const headRow = table.tHead?.rows[0];
+    const tbody = table.tBodies[0];
+    if (!headRow || !tbody || tbody.rows.length < 2) continue;
+
+    for (const th of Array.from(headRow.cells)) {
+      if (th.classList.contains('pick')) continue;
+      const label = th.textContent.trim();
+      if (!label || th.querySelector('button, input, a')) continue;
+      th.classList.add('is-sortable');
+      th.setAttribute('scope', 'col');
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'sort-btn';
+      btn.setAttribute('aria-description', tr ? 'Sıralanabilir' : 'Sortable');
+      btn.textContent = label;
+      th.replaceChildren(btn);
+      btn.addEventListener('click', () => {
+        const dir = th.getAttribute('aria-sort') === 'ascending' ? 'descending' : 'ascending';
+        for (const other of headRow.cells) other.removeAttribute('aria-sort');
+        th.setAttribute('aria-sort', dir);
+        const factor = dir === 'ascending' ? 1 : -1;
+        const idx = th.cellIndex;
+        const numeric = th.classList.contains('num');
+        const rows = Array.from(tbody.rows).sort((a, b) => {
+          const va = cellValue(a.cells[idx], numeric);
+          const vb = cellValue(b.cells[idx], numeric);
+          if (numeric) return factor * (va - vb);
+          return factor * collator.compare(String(va), String(vb));
+        });
+        for (const row of rows) {
+          if (typeof tbody.moveBefore === 'function') tbody.moveBefore(row, null);
+          else tbody.appendChild(row);
+        }
+        live.textContent = tr
+          ? `${label} sütununa göre ${dir === 'ascending' ? 'artan' : 'azalan'} sıralandı, ${rows.length} satır`
+          : `Sorted by ${label}, ${dir}, ${rows.length} rows`;
+      });
+    }
+
+    for (const row of Array.from(tbody.rows)) {
+      const links = Array.from(row.querySelectorAll('a[href]'));
+      if (links.length !== 1) continue;
+      const href = links[0].href;
+      row.dataset.href = href;
+      row.addEventListener('click', (event) => {
+        const target = event.target;
+        if (target?.closest?.('a, button, input, select, textarea, label, form')) return;
+        window.location.assign(href);
+      });
+    }
+  }
+})();
+
+// One-click copy for <pre> code blocks (/docs/api, API keys).
+(() => {
+  if (!window.navigator?.clipboard?.writeText) return;
+  const tr = document.documentElement.lang === 'tr';
+  for (const pre of document.querySelectorAll('pre')) {
+    if (pre.closest('.code-wrap')) continue;
+    const wrap = document.createElement('div');
+    wrap.className = 'code-wrap';
+    pre.before(wrap);
+    wrap.append(pre);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'secondary code-copy';
+    btn.dataset.copy = pre.textContent || '';
+    btn.textContent = tr ? 'Kopyala' : 'Copy';
+    wrap.append(btn);
+  }
 })();
