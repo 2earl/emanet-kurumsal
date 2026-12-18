@@ -454,11 +454,35 @@
   }
 })();
 
+// Lightweight floating toast notifications (aria-live="polite").
+const showToast = (() => {
+  let el = null;
+  let timer = 0;
+  return (message) => {
+    if (!message) return;
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'ui-toast';
+      el.setAttribute('role', 'status');
+      el.setAttribute('aria-live', 'polite');
+      el.setAttribute('aria-atomic', 'true');
+      document.body.append(el);
+    }
+    el.textContent = message;
+    el.classList.add('is-visible');
+    window.clearTimeout(timer);
+    timer = window.setTimeout(() => {
+      el?.classList.remove('is-visible');
+    }, 2200);
+  };
+})();
+
 // One-click copy for one-time secrets and client IDs (buttons carry data-copy).
 (() => {
   if (!window.navigator?.clipboard?.writeText) return;
   const tr = document.documentElement.lang === 'tr';
   const done = tr ? 'Kopyalandı' : 'Copied';
+  const toastMsg = tr ? 'Panoya kopyalandı' : 'Copied to clipboard';
   document.addEventListener('click', (event) => {
     const target = event.target;
     const button =
@@ -471,6 +495,7 @@
     void window.navigator.clipboard.writeText(text).then(() => {
       button.textContent = done;
       button.classList.add('copied');
+      showToast(toastMsg);
       window.clearTimeout(Number(button.dataset.timer || 0));
       button.dataset.timer = String(
         window.setTimeout(() => {
@@ -513,7 +538,7 @@
       mode === 'dark' ||
       (mode === 'auto' && window.matchMedia?.('(prefers-color-scheme: dark)').matches);
     for (const meta of document.querySelectorAll('meta[name="theme-color"]')) {
-      meta.setAttribute('content', isDark ? '#141315' : '#f7f7f8');
+      meta.setAttribute('content', isDark ? '#0d0e11' : '#f6f7f9');
     }
   };
   let current = read();
@@ -538,6 +563,7 @@
     }
     apply(current);
     sync();
+    showToast(labels[current]);
   });
   railAccount.prepend(btn);
   sync();
@@ -827,9 +853,14 @@
     const badge = document.createElement('span');
     badge.className = 'batch-count';
     badge.setAttribute('translate', 'no');
+    const clearBtn = document.createElement('button');
+    clearBtn.type = 'button';
+    clearBtn.className = 'secondary batch-clear';
+    clearBtn.textContent = tr ? 'Temizle' : 'Clear';
+    clearBtn.hidden = true;
     const footActions = foot.querySelector('.foot-actions');
-    if (footActions) footActions.prepend(badge);
-    else submit.before(badge);
+    if (footActions) footActions.prepend(badge, clearBtn);
+    else submit.before(badge, clearBtn);
 
     const pickHeader = form.querySelector('table.cases.selectable thead th.pick');
     let master = null;
@@ -848,12 +879,18 @@
       const n = boxes.filter((b) => b.checked).length;
       submit.disabled = n === 0;
       badge.hidden = n === 0;
+      clearBtn.hidden = n === 0;
       badge.textContent = tr ? `${n} seçili` : `${n} selected`;
       if (master) {
         master.checked = n === boxes.length;
         master.indeterminate = n > 0 && n < boxes.length;
       }
     };
+    clearBtn.addEventListener('click', () => {
+      for (const box of boxes) box.checked = false;
+      sync();
+      (master || boxes[0])?.focus();
+    });
     form.addEventListener('change', sync);
     sync();
   }
