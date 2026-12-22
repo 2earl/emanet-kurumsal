@@ -636,20 +636,30 @@ export function agreementStep(
   return layout(
     'Agreement',
     nav,
-    `${steps(o, 'agreement')}
-     <h1>The Emanet service agreement</h1>
-     ${error(message)}
-     ${
-       !ready
-         ? '<p class="lede">Link your organization and give the company’s details first: the agreement is written with them.</p>'
-         : o.signed_at !== null
-           ? `<p class="notice">Accepted by ${data(o.signer_name ?? '')} (${data(o.signer_title ?? '')}) on ${day(o.signed_at)}.</p>
-              <p><a href="/onboarding/${esc(o.id)}/agreement.txt">Download the accepted agreement</a></p>`
-           : '<p class="lede">Read it through, with the fees in Annex 2. Accepting here is a binding electronic acceptance; 2earl keeps the exact text, your name, title, time and IP address. If the company also wants a wet-signed copy, download the text, sign it and upload it as a document.</p>'
-     }
-     ${o.signed_at === null ? prices : ''}
-     ${o.signed_at === null ? text : ''}
-     ${signForm}`,
+    `<div class="onboarding-shell">
+      ${steps(o, 'agreement')}
+      <header class="onboarding-head">
+        <p class="onboarding-eyebrow">${data(o.details?.legalName ?? o.company)}</p>
+        <h1>The Emanet service agreement</h1>
+        ${
+          !ready
+            ? '<p class="lede">Link your organization and give the company’s details first: the agreement is written with them.</p>'
+            : o.signed_at === null
+              ? '<p class="lede">Read it through, with the fees in Annex 2. Accepting here is a binding electronic acceptance; 2earl keeps the exact text, your name, title, time and IP address. If the company also wants a wet-signed copy, download the text, sign it and upload it as a document.</p>'
+              : ''
+        }
+      </header>
+      ${error(message)}
+      ${
+        ready && o.signed_at !== null
+          ? `<p class="notice">Accepted by ${data(o.signer_name ?? '')} (${data(o.signer_title ?? '')}) on ${day(o.signed_at)}.</p>
+             <p><a class="button secondary" href="/onboarding/${esc(o.id)}/agreement.txt">Download the accepted agreement</a></p>`
+          : ''
+      }
+      ${o.signed_at === null ? prices : ''}
+      ${o.signed_at === null ? text : ''}
+      ${signForm}
+    </div>`,
   );
 }
 
