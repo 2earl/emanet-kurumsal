@@ -5589,8 +5589,520 @@ form[action$='/cases/confirm'] .card-foot:has(.batch-count:not([hidden])) {
   .shell .topbar .search input,
   button,
   .button,
-  .ui-toast {
+  .ui-toast,
+  .onboarding-nav ol.steps a,
+  .check-card {
     transition: none;
     transform: none;
+  }
+}
+
+/* ==================================================================================================
+ * Onboarding shell, stepper & structured forms
+ * ================================================================================================ */
+
+.onboarding-shell {
+  max-width: 52rem;
+  margin: 0 auto;
+  display: grid;
+  gap: 1.5rem;
+}
+
+.onboarding-nav {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.onboarding-nav-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-decoration: none;
+  min-height: 2.25rem;
+  padding: 0.2rem 0.45rem 0.2rem 0;
+  border-radius: 8px;
+}
+
+.back-link:hover {
+  color: var(--fg);
+}
+
+.back-link svg {
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+}
+
+.step-counter {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.65rem;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.onboarding-nav ol.steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.4rem;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--card-highlight), var(--shadow-card);
+  list-style: none;
+  counter-reset: none;
+}
+
+.onboarding-nav ol.steps li {
+  counter-increment: none;
+  display: block;
+  min-width: 0;
+}
+
+.onboarding-nav ol.steps li::before {
+  content: none;
+}
+
+.onboarding-nav ol.steps a {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-height: 3.1rem;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  color: var(--fg);
+  text-decoration: none;
+  transition:
+    background-color 0.14s ease,
+    border-color 0.14s ease;
+}
+
+.onboarding-nav ol.steps a:hover {
+  background: var(--surface-2);
+}
+
+.onboarding-nav ol.steps li.is-current a {
+  background: color-mix(in srgb, var(--brand-tint) 78%, var(--surface-2));
+  border-color: color-mix(in srgb, var(--action) 30%, var(--rule));
+}
+
+.onboarding-nav ol.steps .step-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 999px;
+  border: 1px solid var(--rule);
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.onboarding-nav ol.steps .step-num svg {
+  width: 0.95rem;
+  height: 0.95rem;
+  stroke-width: 2.4;
+}
+
+.onboarding-nav ol.steps li.is-done .step-num {
+  border-color: transparent;
+  background: var(--good-tint);
+  color: var(--good);
+}
+
+.onboarding-nav ol.steps li.is-current .step-num {
+  border-color: transparent;
+  background: var(--action);
+  color: var(--action-ink);
+}
+
+.onboarding-nav ol.steps .step-meta {
+  display: grid;
+  gap: 0.08rem;
+  min-width: 0;
+}
+
+.onboarding-nav ol.steps .step-title {
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.onboarding-nav ol.steps li.is-current .step-title {
+  color: var(--fg);
+}
+
+.onboarding-nav ol.steps li:not(.is-current, .is-done) .step-title {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.onboarding-nav ol.steps .done,
+.onboarding-nav ol.steps .todo {
+  font-size: 0.75rem;
+  line-height: 1.2;
+}
+
+.onboarding-nav ol.steps .done {
+  color: var(--good);
+  font-weight: 600;
+}
+
+.onboarding-nav ol.steps .todo {
+  color: var(--muted);
+}
+
+.onboarding-head {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.onboarding-eyebrow {
+  margin: 0;
+  color: var(--link);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.onboarding-head h1 {
+  margin: 0;
+  font-size: clamp(1.5rem, 2.5vw, 1.95rem);
+  letter-spacing: -0.025em;
+  line-height: 1.18;
+}
+
+.onboarding-head .lede {
+  margin: 0.15rem 0 0;
+  max-width: 58ch;
+  color: var(--muted);
+}
+
+.form-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  margin: 0;
+}
+
+.form-alert svg {
+  width: 1.15rem;
+  height: 1.15rem;
+  flex: none;
+  margin-top: 0.1rem;
+}
+
+.onboarding-form {
+  display: grid;
+  gap: 1.25rem;
+  max-width: none;
+}
+
+.form-section > .card-head {
+  padding: 1.05rem 1.35rem;
+  background: color-mix(in srgb, var(--surface-2) 55%, var(--surface));
+  border-radius: 14px 14px 0 0;
+}
+
+.form-section-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.85rem;
+}
+
+.form-section-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 10px;
+  border: 1px solid var(--rule);
+  background: var(--surface);
+  color: var(--link);
+}
+
+.form-section-icon svg {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
+.form-section-head h2 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+}
+
+.form-section-head p {
+  margin: 0.2rem 0 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+fieldset.form-fieldset {
+  border: 0;
+  border-radius: 0;
+  padding: 1.35rem;
+  margin: 0;
+  min-inline-size: 0;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.25rem 1.15rem;
+  align-items: start;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.field.span-2 {
+  grid-column: 1 / -1;
+}
+
+.field-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.field-head label {
+  display: inline;
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--fg);
+  line-height: 1.35;
+}
+
+.field-badge {
+  flex: none;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.field-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+
+.field-control {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.field-control :is(input, select, textarea) {
+  font-size: max(1rem, 0.95rem);
+  min-height: 2.85rem;
+  padding: 0.6rem 0.85rem;
+  border: 1px solid color-mix(in srgb, var(--fg) 18%, var(--rule));
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--fg);
+  box-shadow: inset 0 1px 2px rgb(16 18 24 / 3%);
+}
+
+.field-control textarea {
+  min-height: 5.5rem;
+  resize: vertical;
+  font-family: var(--body);
+  line-height: 1.5;
+}
+
+.field-control :is(input, select, textarea):hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--fg) 34%, var(--rule));
+}
+
+.field-control :is(input, select, textarea):focus-visible {
+  outline: none;
+  border-color: var(--action);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--action) 20%, transparent);
+}
+
+.field-control :is(input, select, textarea):disabled {
+  background: var(--surface-2);
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+.field-control :is(input, select, textarea):is(:user-invalid, .is-server-invalid) {
+  border-color: var(--alert);
+  background: color-mix(in srgb, var(--alert-tint) 38%, var(--surface));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--alert) 15%, transparent);
+}
+
+.field-error {
+  display: none;
+  align-items: flex-start;
+  gap: 0.4rem;
+  margin: 0;
+  color: var(--alert);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.field-error svg {
+  width: 0.95rem;
+  height: 0.95rem;
+  flex: none;
+  margin-top: 0.1rem;
+}
+
+.field-control :is(input, select, textarea):is(:user-invalid, .is-server-invalid) + .field-error {
+  display: flex;
+}
+
+.check-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.8rem;
+  padding: 0.95rem 1.05rem;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--surface-2) 55%, var(--surface));
+  font-weight: 400;
+  cursor: pointer;
+  transition:
+    border-color 0.14s ease,
+    background-color 0.14s ease;
+}
+
+.check-card:hover {
+  border-color: color-mix(in srgb, var(--fg) 22%, var(--rule));
+  background: var(--surface-2);
+}
+
+.check-card:has(input:checked) {
+  border-color: color-mix(in srgb, var(--action) 42%, var(--rule));
+  background: color-mix(in srgb, var(--brand-tint) 65%, var(--surface));
+}
+
+.check-card:has(input:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.check-card:has(input:disabled) {
+  opacity: 0.72;
+  cursor: not-allowed;
+}
+
+.check-card input[type='checkbox'] {
+  flex: none;
+  width: 1.2rem;
+  height: 1.2rem;
+  margin: 0.15rem 0 0;
+}
+
+.check-card-copy {
+  display: grid;
+  gap: 0.18rem;
+}
+
+.check-card-copy strong {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--fg);
+  line-height: 1.35;
+}
+
+.check-card-copy span {
+  font-size: 0.8125rem;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.form-actions-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding: 1rem 1.35rem;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  box-shadow: var(--card-highlight), var(--shadow-card);
+}
+
+.form-actions-bar button[type='submit'] {
+  min-height: 2.9rem;
+  padding: 0.6rem 1.35rem;
+}
+
+.form-actions-bar button[type='submit'] svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+@media (max-width: 47.99rem) {
+  .onboarding-nav ol.steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .form-grid {
+    grid-template-columns: 1fr;
+    gap: 1.1rem;
+  }
+
+  fieldset.form-fieldset,
+  .form-section > .card-head,
+  .form-actions-bar {
+    padding: 1rem;
+  }
+
+  .form-actions-bar {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .form-actions-bar > * {
+    width: 100%;
   }
 }

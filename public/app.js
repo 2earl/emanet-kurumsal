@@ -1016,3 +1016,107 @@ const showToast = (() => {
     wrap.append(btn);
   }
 })();
+
+// Post-interaction accessible form validation (Modern Web Guidance: forms + validate-input-after-interaction).
+(() => {
+  const forms = document.querySelectorAll('form[data-validate-form]');
+  if (forms.length === 0) return;
+
+  const announcer = document.createElement('div');
+  announcer.className = 'visually-hidden';
+  announcer.setAttribute('aria-live', 'polite');
+  document.body.append(announcer);
+  let announceTimer = 0;
+  let announcedField = null;
+
+  const linkError = (el, shown) => {
+    const errorId = el.dataset?.error;
+    if (!errorId) return;
+    const ids = (el.getAttribute('aria-describedby') || '')
+      .split(/\s+/)
+      .filter((id) => id && id !== errorId);
+    if (shown) ids.push(errorId);
+    if (ids.length) el.setAttribute('aria-describedby', ids.join(' '));
+    else el.removeAttribute('aria-describedby');
+  };
+
+  const announceError = (el) => {
+    const errorId = el.dataset?.error;
+    if (!errorId) return;
+    const error = document.getElementById(errorId);
+    if (!error) return;
+    const label = el.labels?.[0]?.textContent?.trim();
+    const msg = error.textContent?.replace(/\s+/g, ' ').trim();
+    if (!msg) return;
+    window.clearTimeout(announceTimer);
+    announcer.textContent = '';
+    announcedField = el;
+    announceTimer = window.setTimeout(() => {
+      announcer.textContent = label ? `${label}: ${msg}` : msg;
+    }, 500);
+  };
+
+  const flagged = new WeakSet();
+  const announced = new WeakSet();
+
+  const syncAria = (el, announce = false) => {
+    if (!el?.matches?.('input, select, textarea')) return;
+    if (el.type === 'hidden' || el.type === 'checkbox' || el.type === 'radio') return;
+    const invalid = el.matches(':user-invalid') || el.classList.contains('is-server-invalid');
+    if (invalid) {
+      if (announce && !announced.has(el)) {
+        announceError(el);
+        announced.add(el);
+      }
+      el.setAttribute('aria-invalid', 'true');
+      linkError(el, true);
+      flagged.add(el);
+    } else if (flagged.has(el) || el.getAttribute('aria-invalid') !== 'true') {
+      el.setAttribute('aria-invalid', 'false');
+      linkError(el, false);
+      flagged.delete(el);
+      announced.delete(el);
+      if (announcedField === el) {
+        window.clearTimeout(announceTimer);
+        announcer.textContent = '';
+      }
+    }
+  };
+
+  for (const form of forms) {
+    const controls = form.querySelectorAll('input, select, textarea');
+    for (const el of controls) syncAria(el);
+
+    const serverInvalid = form.querySelector('.is-server-invalid');
+    if (serverInvalid && typeof serverInvalid.focus === 'function') {
+      serverInvalid.focus();
+    }
+
+    form.addEventListener('blur', (e) => syncAria(e.target, true), true);
+    form.addEventListener('input', (e) => {
+      const el = e.target;
+      if (el?.classList?.contains('is-server-invalid')) {
+        el.classList.remove('is-server-invalid');
+        el.closest('.field')?.classList.remove('has-server-error');
+      }
+      if (el?.hasAttribute?.('aria-invalid')) syncAria(el);
+    });
+    form.addEventListener('change', (e) => syncAria(e.target, true), true);
+    form.addEventListener(
+      'invalid',
+      (e) => {
+        announced.add(e.target);
+        syncAria(e.target);
+      },
+      true,
+    );
+    form.addEventListener('submit', () => {
+      if (!form.checkValidity()) return;
+      const submit = form.querySelector('button[type="submit"]');
+      if (submit) {
+        submit.disabled = true;
+        submit.setAttribute('aria-busy', 'true');
+      }
+    });
+  }
+})();
