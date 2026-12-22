@@ -103,8 +103,7 @@ export function createApi(now: () => number) {
       return c.json(
         {
           error: 'invalid_token',
-          detail:
-            'Send an access token from login.2earl.com for one of your service accounts as a Bearer token.',
+          detail: 'Send an access token for one of your service accounts as a Bearer token.',
         },
         401,
       );

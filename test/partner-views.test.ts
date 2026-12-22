@@ -126,10 +126,10 @@ describe('what a partner sees', () => {
     const banner = await (
       await request('/o/org-1/invoices', { headers: { Cookie: member } })
     ).text();
-    expect(banner).toContain('2earl answered your message');
+    expect(banner).toContain('Emanet answered your message');
     const thread = await (await request(where, { headers: { Cookie: member } })).text();
     expect(thread).toContain('It is on its way.');
-    expect(thread).toContain('2earl answered');
+    expect(thread).toContain('Emanet answered');
     // Did it help: one click, changeable; an auditor can't mark it.
     expect(thread).toContain('Did our answer help?');
     const rated = await post(`${where}/rate`, member, { helped: '1' });

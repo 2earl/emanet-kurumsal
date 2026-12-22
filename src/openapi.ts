@@ -52,8 +52,8 @@ export const ERRORS: {
   {
     code: 'invalid_token',
     status: 401,
-    en: 'No access token, or it is expired, for another site, or not a service account’s. Get a new one from login.2earl.com.',
-    tr: 'Erişim belirteci yok ya da süresi dolmuş, başka bir site için verilmiş veya bir hizmet hesabına ait değil. login.2earl.com’dan yenisini alın.',
+    en: 'No access token, or it is expired, for another site, or not a service account’s. Get a new one from the token endpoint.',
+    tr: 'Erişim belirteci yok ya da süresi dolmuş, başka bir site için verilmiş veya bir hizmet hesabına ait değil. Belirteç uç noktasından yenisini alın.',
   },
   {
     code: 'auth_unavailable',
@@ -826,7 +826,7 @@ function build(origin: string, loginOrigin: string): Schema {
         login: {
           type: 'oauth2',
           description:
-            'A login.2earl.com service account of your organization, made under Integrations → API keys. Get a 15-minute token with `resource=' +
+            'A service account of your organization, made under Integrations → API keys. Get a 15-minute token with `resource=' +
             origin +
             '` by signing a JWT with your private key (`private_key_jwt`, RFC 7523), by exchanging your workload’s OIDC token (RFC 8693), or with a secret. Send it as `Authorization: Bearer …`.',
           flows: {

@@ -24,8 +24,8 @@ export const tr: Catalog = {
     'Not taking requests yet': 'Henüz talep alınmıyor',
     'If you want to hear when Emanet opens, write to us.':
       'Emanet açıldığında haber almak isterseniz bize yazın.',
-    'Emanet is a preview: the company that will run it is still being set up, so 2earl can’t take requests or sign agreements yet.':
-      'Emanet bir ön izleme: işletecek şirketin kuruluşu sürüyor, bu yüzden 2earl henüz talep alamıyor ve sözleşme imzalayamıyor.',
+    'Emanet is a preview: the company that will run it is still being set up, so we can’t take requests or sign agreements yet.':
+      'Emanet bir ön izleme: işletecek şirketin kuruluşu sürüyor, bu yüzden henüz talep alamıyor ve sözleşme imzalayamıyoruz.',
     'Emanet doesn’t take requests yet: it is a preview. Write to iletisim@emanet.dev and we will tell you when it opens.':
       'Emanet henüz talep almıyor; şu an bir ön izleme. iletisim@emanet.dev adresine yazarsanız açıldığında size haber veririz.',
     'VAT you withhold (tevkifat)': 'Tevkif ettiğiniz KDV',
@@ -112,8 +112,8 @@ export const tr: Catalog = {
       'Derleme hattınız ya da bulut iş yükünüz, platformunun verdiği belirteci bir Emanet belirteciyle takas eder. Hiçbir yerde gizli bilgi saklanmaz.',
     'Your system signs a short token with its private key for each request (private_key_jwt). Emanet and login keep only the public key, so nothing secret can leak from us.':
       'Sisteminiz her istek için özel anahtarıyla kısa bir belirteç imzalar (private_key_jwt). Emanet ve login yalnızca açık anahtarı saklar; bizden gizli bir şey sızamaz.',
-    'Your systems call the Emanet API with a token from login.2earl.com that lasts 15 minutes. A key says which system may get one, and how it proves it: a public key, a key set address, your pipeline’s or cloud’s own identity, or a secret.':
-      'Sistemleriniz Emanet API’sini login.2earl.com’dan alınan 15 dakikalık bir belirteçle çağırır. Anahtar, hangi sistemin belirteç alabileceğini ve bunu nasıl kanıtlayacağını belirler: açık anahtar, anahtar kümesi adresi, derleme hattınızın ya da bulutunuzun kendi kimliği veya gizli anahtar.',
+    'Your systems call the Emanet API with a token that lasts 15 minutes. A key says which system may get one, and how it proves it: a public key, a key set address, your pipeline’s or cloud’s own identity, or a secret.':
+      'Sistemleriniz Emanet API’sini 15 dakikalık bir belirteçle çağırır. Anahtar, hangi sistemin belirteç alabileceğini ve bunu nasıl kanıtlayacağını belirler: açık anahtar, anahtar kümesi adresi, derleme hattınızın ya da bulutunuzun kendi kimliği veya gizli anahtar.',
     curl: 'curl',
     'login reads your public keys from this address, so you rotate them on your side.':
       'login açık anahtarlarınızı bu adresten okur; anahtarları kendi tarafınızda değiştirirsiniz.',
@@ -121,10 +121,10 @@ export const tr: Catalog = {
       'API anahtarlarını değiştirmek için son 15 dakika içinde ikinci adım doğrulaması gerekir.',
     'Changing API keys needs a second factor in the last 15 minutes. <0>Verify it now</0>.':
       'API anahtarlarını değiştirmek için son 15 dakika içinde ikinci adım doğrulaması gerekir. <0>Şimdi doğrulayın</0>.',
-    'Only an owner or admin of this organization on login.2earl.com can manage API keys.':
-      'API anahtarlarını yalnızca bu kurumun login.2earl.com’daki sahibi veya yöneticisi yönetebilir.',
-    'login.2earl.com can’t be reached just now. Try again in a minute.':
-      'login.2earl.com’a şu anda ulaşılamıyor. Bir dakika sonra yeniden deneyin.',
+    'Only an owner or admin of this organization can manage API keys.':
+      'API anahtarlarını yalnızca bu kurumun sahibi veya yöneticisi yönetebilir.',
+    'The sign-in service can’t be reached just now. Try again in a minute.':
+      'Giriş hizmetine şu anda ulaşılamıyor. Bir dakika sonra yeniden deneyin.',
     'Fill in the fields for the way you chose.': 'Seçtiğiniz yolun alanlarını doldurun.',
     'That isn’t a public key we can read. Paste a PEM public key, a certificate, a JWK or a JWK set.':
       'Bu, okuyabildiğimiz bir açık anahtar değil. PEM açık anahtar, sertifika, JWK ya da JWK kümesi yapıştırın.',
@@ -145,18 +145,18 @@ export const tr: Catalog = {
     'A key needs at least one way to sign in. Add the new one before removing the last.':
       'Anahtarın en az bir giriş yolu olmalıdır. Sonuncuyu kaldırmadan önce yenisini ekleyin.',
     'That key no longer exists.': 'Bu anahtar artık yok.',
-    'login.2earl.com refused the change ({0}).': 'login.2earl.com değişikliği reddetti ({0}).',
+    'The sign-in service refused the change ({0}).': 'Giriş hizmeti değişikliği reddetti ({0}).',
     'Looking for vehicles yourself?': 'Araçları siz mi arıyorsunuz?',
-    'Field agents work in Emanet Saha, with the same 2earl account.':
-      'Saha görevlileri aynı 2earl hesabıyla Emanet Saha’da çalışır.',
+    'Field agents work in Emanet Saha, with the same account.':
+      'Saha görevlileri aynı hesapla Emanet Saha’da çalışır.',
     'Go to Emanet Saha': 'Emanet Saha’ya git',
     'Where to?': 'Nereye gitmek istersiniz?',
-    'Your 2earl account works in more than one Emanet app. Choose one; you can switch any time from emanet.dev.':
-      '2earl hesabınız birden fazla Emanet uygulamasında geçerli. Birini seçin; istediğiniz zaman emanet.dev’den değiştirebilirsiniz.',
+    'Your account works in more than one Emanet app. Choose one; you can switch any time from emanet.dev.':
+      'Hesabınız birden fazla Emanet uygulamasında geçerli. Birini seçin; istediğiniz zaman emanet.dev’den değiştirebilirsiniz.',
     'Your organization’s vehicles, invoices and integrations.':
       'Kurumunuzun araçları, faturaları ve entegrasyonları.',
-    '2earl staff: reviews, partners, agents and payments.':
-      '2earl ekibi: incelemeler, kurumlar, görevliler ve ödemeler.',
+    'Emanet staff: reviews, partners, agents and payments.':
+      'Emanet ekibi: incelemeler, kurumlar, görevliler ve ödemeler.',
     'Field work: vehicles to look for, your work and your earnings.':
       'Saha işi: aranacak araçlar, işleriniz ve kazançlarınız.',
     'Adding a webhook or making a new secret needs a recent second factor. <0>Verify it now</0>.':
@@ -190,8 +190,8 @@ export const tr: Catalog = {
       'Deneme adresinize ulaşamadı (10 saniye içinde yanıt yok ya da bağlantı reddedildi).',
     'Your address answered <0/>. Anything other than 2xx counts as a failure: check the signature check and the logs on your side.':
       'Adresiniz <0/> yanıtı verdi. 2xx dışındaki her yanıt başarısız sayılır: kendi tarafınızdaki imza kontrolüne ve kayıtlara bakın.',
-    'We call your address when a vehicle reaches custody, a case expires, 2earl rejects a case it couldn’t identify, or an invoice is issued. Each call is signed with the webhook’s own secret: we make it when you add the webhook and show it to you once. Check the <0/> header with it, as the <1>API documentation</1> shows.':
-      'Bir araç yediemine teslim edildiğinde, bir dosyanın süresi dolduğunda, 2earl kimliğini doğrulayamadığı bir dosyayı reddettiğinde ya da fatura kesildiğinde adresinizi çağırırız. Her çağrı webhook’un kendi gizli anahtarıyla imzalanır: anahtarı webhook’u eklediğinizde biz oluşturur ve size bir kez gösteririz. <0/> başlığını bu anahtarla, <1>API belgelerinde</1> gösterildiği gibi doğrulayın.',
+    'We call your address when a vehicle reaches custody, a case expires, Emanet rejects a case it couldn’t identify, or an invoice is issued. Each call is signed with the webhook’s own secret: we make it when you add the webhook and show it to you once. Check the <0/> header with it, as the <1>API documentation</1> shows.':
+      'Bir araç yediemine teslim edildiğinde, bir dosyanın süresi dolduğunda, Emanet kimliğini doğrulayamadığı bir dosyayı reddettiğinde ya da fatura kesildiğinde adresinizi çağırırız. Her çağrı webhook’un kendi gizli anahtarıyla imzalanır: anahtarı webhook’u eklediğinizde biz oluşturur ve size bir kez gösteririz. <0/> başlığını bu anahtarla, <1>API belgelerinde</1> gösterildiği gibi doğrulayın.',
     'Choose the CSV file': 'CSV dosyasını seç',
     'At most 2 MB and 2,000 rows. Nothing is imported until you have checked it.':
       'En çok 2 MB ve 2.000 satır. Kontrol etmeden hiçbir şey içe aktarılmaz.',
@@ -202,14 +202,14 @@ export const tr: Catalog = {
     'Choose a district': 'İlçe seçin',
     Team: 'Ekip',
     'Team and roles': 'Ekip ve roller',
-    'Opens login.2earl.com in a new tab': 'login.2earl.com’u yeni sekmede açar',
-    'This 2earl account was deleted. Sign in with another account.':
-      'Bu 2earl hesabı silindi. Başka bir hesapla giriş yapın.',
+    'Opens your account settings in a new tab': 'Hesap ayarlarınızı yeni sekmede açar',
+    'This account was deleted. Sign in with another account.':
+      'Bu hesap silindi. Başka bir hesapla giriş yapın.',
     'Switched off: the person who added it no longer manages integrations here':
       'Kapatıldı: ekleyen kişi artık burada entegrasyonları yönetmiyor',
     'Switched off while the organization wasn’t active': 'Kuruluş etkin değilken kapatıldı',
-    '2earl uses what you write here only to answer your request. It is deleted a year after the team answers, or when you delete your 2earl account. The check against automated requests is Cloudflare Turnstile.':
-      '2earl buraya yazdıklarınızı yalnızca isteğinizi yanıtlamak için kullanır. Ekip yanıtladıktan bir yıl sonra ya da 2earl hesabınızı sildiğinizde silinir. Otomatik isteklere karşı denetim Cloudflare Turnstile ile yapılır.',
+    'Emanet uses what you write here only to answer your request. It is deleted a year after the team answers, or when you delete your account. The check against automated requests is Cloudflare Turnstile.':
+      'Emanet buraya yazdıklarınızı yalnızca isteğinizi yanıtlamak için kullanır. Ekip yanıtladıktan bir yıl sonra ya da hesabınızı sildiğinizde silinir. Otomatik isteklere karşı denetim Cloudflare Turnstile ile yapılır.',
     'Complete the check above the button, then send again.':
       'Düğmenin üstündeki denetimi tamamlayın, sonra yeniden gönderin.',
     'The check didn’t pass. Do it again, then send.':
@@ -232,35 +232,35 @@ export const tr: Catalog = {
     'This application already has its organization. It can’t be changed.':
       'Bu başvurunun kuruluşu zaten var. Değiştirilemez.',
     '100 to 1,000 vehicles a year': 'Yılda 100 ile 1.000 araç',
-    '2earl couldn’t go ahead with your request for <0/> for now. If something has changed, you can ask again.':
-      '2earl, <0/> için isteğinizle şimdilik ilerleyemedi. Durum değiştiyse yeniden isteyebilirsiniz.',
-    '2earl sent an invitation to <0/>. Open the link in that email while signed in to this account to set up your organization.':
-      '2earl, <0/> adresine bir davet gönderdi. Kurumunuzu kurmak için bu hesapla oturum açıkken e-postadaki bağlantıyı açın.',
-    '2earl uses what you write here only to answer your request. It is deleted a year after the team answers, or when you delete your 2earl account.':
-      '2earl buraya yazdıklarınızı yalnızca isteğinizi yanıtlamak için kullanır. Ekip yanıtladıktan bir yıl sonra ya da 2earl hesabınızı sildiğinizde silinir.',
-    '2earl’s team reads your request and answers by email.':
-      '2earl ekibi isteğinizi okur ve e-postayla yanıtlar.',
-    '2earl’s team will answer by email. You don’t need to do anything until then.':
-      '2earl ekibi e-postayla yanıt verecek. O zamana kadar bir şey yapmanız gerekmiyor.',
+    'Emanet couldn’t go ahead with your request for <0/> for now. If something has changed, you can ask again.':
+      'Emanet, <0/> için isteğinizle şimdilik ilerleyemedi. Durum değiştiyse yeniden isteyebilirsiniz.',
+    'Emanet sent an invitation to <0/>. Open the link in that email while signed in to this account to set up your organization.':
+      'Emanet, <0/> adresine bir davet gönderdi. Kurumunuzu kurmak için bu hesapla oturum açıkken e-postadaki bağlantıyı açın.',
+    'Emanet uses what you write here only to answer your request. It is deleted a year after the team answers, or when you delete your account.':
+      'Emanet buraya yazdıklarınızı yalnızca isteğinizi yanıtlamak için kullanır. Ekip yanıtladıktan bir yıl sonra ya da hesabınızı sildiğinizde silinir.',
+    'Emanet’s team reads your request and answers by email.':
+      'Emanet ekibi isteğinizi okur ve e-postayla yanıtlar.',
+    'Emanet’s team will answer by email. You don’t need to do anything until then.':
+      'Emanet ekibi e-postayla yanıt verecek. O zamana kadar bir şey yapmanız gerekmiyor.',
     'Already on Emanet?': 'Kurumunuz zaten Emanet’te mi?',
-    'An address on your 2earl account: the invitation will be sent to it.':
-      '2earl hesabınızdaki bir adres: davet bu adrese gönderilir.',
+    'An address on your account: the invitation will be sent to it.':
+      'Hesabınızdaki bir adres: davet bu adrese gönderilir.',
     'Answer goes to': 'Yanıtın gideceği adres',
-    'Anything 2earl should know (optional)': '2earl’ün bilmesi gerekenler (isteğe bağlı)',
-    'Ask 2earl for an invitation': '2earl’den davet isteyin',
+    'Anything Emanet should know (optional)': 'Emanet’in bilmesi gerekenler (isteğe bağlı)',
+    'Ask Emanet for an invitation': 'Emanet’ten davet isteyin',
     'Ask again': 'Yeniden iste',
     'Ask for an invitation': 'Davet iste',
     Back: 'Geri',
     Bank: 'Banka',
     'Choose what kind of organization it is.': 'Kurumun türünü seçin.',
     'Choose…': 'Seçin…',
-    'Emanet is for organizations that hold seizure orders on vehicles: banks, wealth management companies, law firms and leasing companies. Tell 2earl about yours and the team will answer by email.':
-      'Emanet, araçlar üzerinde yakalama şerhi bulunan kurumlar içindir: bankalar, varlık yönetim şirketleri, hukuk büroları ve leasing şirketleri. Kurumunuzu 2earl’e anlatın; ekip e-postayla yanıt verir.',
+    'Emanet is for organizations that hold seizure orders on vehicles: banks, wealth management companies, law firms and leasing companies. Tell Emanet about yours and the team will answer by email.':
+      'Emanet, araçlar üzerinde yakalama şerhi bulunan kurumlar içindir: bankalar, varlık yönetim şirketleri, hukuk büroları ve leasing şirketleri. Kurumunuzu Emanet’e anlatın; ekip e-postayla yanıt verir.',
     'How many vehicles a year, roughly? (optional)': 'Yılda yaklaşık kaç araç? (isteğe bağlı)',
     'If Emanet fits, you get an invitation to set up your organization: company details, documents and the agreement.':
       'Emanet uygunsa kurumunuzu kurmanız için bir davet alırsınız: şirket bilgileri, belgeler ve sözleşme.',
-    'If your organization already uses Emanet, ask its administrator to add you to it in your 2earl organization. Then sign in again.':
-      'Kurumunuz Emanet’i zaten kullanıyorsa yöneticisinden sizi 2earl kurumuna eklemesini isteyin. Sonra yeniden oturum açın.',
+    'If your organization already uses Emanet, ask its administrator to add you to it. Then sign in again.':
+      'Kurumunuz Emanet’i zaten kullanıyorsa yöneticisinden sizi kuruma eklemesini isteyin. Sonra yeniden oturum açın.',
     'Job title (optional)': 'Unvan (isteğe bağlı)',
     'Law firm': 'Hukuk bürosu',
     'Leasing company': 'Leasing şirketi',
@@ -268,16 +268,16 @@ export const tr: Catalog = {
     'No email? Look in the spam folder, or write to <0>iletisim@emanet.dev</0>.':
       'E-posta gelmedi mi? İstenmeyen klasörüne bakın ya da <0>iletisim@emanet.dev</0> adresine yazın.',
     'Not sure': 'Emin değilim',
-    'Only organizations 2earl has set up can use Emanet. Tell us about yours.':
-      'Emanet’i yalnızca 2earl’ün kurduğu kurumlar kullanabilir. Bize kurumunuzu anlatın.',
+    'Only organizations we’ve set up can use Emanet. Tell us about yours.':
+      'Emanet’i yalnızca bizim tanımladığımız kurumlar kullanabilir. Bize kurumunuzu anlatın.',
     'Phone (optional)': 'Telefon (isteğe bağlı)',
     'Request sent. We emailed you a copy.':
       'İstek gönderildi. Bir kopyasını size e-postayla gönderdik.',
     'Send request': 'İsteği gönder',
     Sent: 'Gönderildi',
     'Up to 100 vehicles a year': 'Yılda 100 araca kadar',
-    'Use an email address on your 2earl account: the invitation will be sent to it. You can add one in your 2earl account settings.':
-      '2earl hesabınızdaki bir e-posta adresini kullanın: davet bu adrese gönderilir. 2earl hesap ayarlarınızdan adres ekleyebilirsiniz.',
+    'Use an email address on your account: the invitation will be sent to it. You can add one in your account settings.':
+      'Hesabınızdaki bir e-posta adresini kullanın: davet bu adrese gönderilir. Hesap ayarlarınızdan adres ekleyebilirsiniz.',
     'We have your request': 'İsteğinizi aldık',
     'Asset management company (VYŞ)': 'Varlık yönetim şirketi (VYŞ)',
     'What happens next': 'Sonra ne olur',
@@ -285,8 +285,8 @@ export const tr: Catalog = {
     'Your account isn’t part of an organization that uses Emanet.':
       'Hesabınız Emanet’i kullanan bir kurumun üyesi değil.',
     'Your invitation is on its way': 'Davetiniz yolda',
-    'Your organization can add vehicles once 2earl approves it.':
-      '2earl onayladıktan sonra kurumunuz araç ekleyebilir.',
+    'Your organization can add vehicles once Emanet approves it.':
+      'Emanet onayladıktan sonra kurumunuz araç ekleyebilir.',
     'Your organization isn’t on Emanet yet? <0>Ask for an invitation</0>.':
       'Kurumunuz henüz Emanet’te değil mi? <0>Davet isteyin</0>.',
     'Your work email': 'İş e-postanız',
@@ -296,8 +296,8 @@ export const tr: Catalog = {
     'Write the phone number with digits only, for example +90 212 555 00 00.':
       'Telefon numarasını yalnızca rakamlarla yazın, örneğin +90 212 555 00 00.',
     'Choose how many vehicles, or leave it empty.': 'Araç sayısını seçin ya da boş bırakın.',
-    'You have already sent a request. 2earl’s team will answer it by email.':
-      'Zaten bir istek gönderdiniz. 2earl ekibi e-postayla yanıtlayacak.',
+    'You have already sent a request. Emanet’s team will answer it by email.':
+      'Zaten bir istek gönderdiniz. Emanet ekibi e-postayla yanıtlayacak.',
     'You have sent three requests in the last 30 days. Try again later.':
       'Son 30 günde üç istek gönderdiniz. Daha sonra yeniden deneyin.',
     'The request couldn’t be sent. Try again.': 'İstek gönderilemedi. Yeniden deneyin.',
@@ -313,7 +313,7 @@ export const tr: Catalog = {
     'Download this list (CSV)': 'Bu listeyi indir (CSV)',
     Breadcrumb: 'Sayfa yolu',
     'Where this case is': 'Bu dosya hangi aşamada',
-    '2earl checks the vehicle': '2earl aracı kontrol eder',
+    'Emanet checks the vehicle': 'Emanet aracı kontrol eder',
     'Agents are looking': 'Görevliler arıyor',
     'Keep it running': 'Aramayı sürdürün',
     'Agents look for this vehicle until <0/>. Confirm that the seizure order still stands to keep it searchable.':
@@ -343,9 +343,9 @@ export const tr: Catalog = {
     'The API or webhooks': 'API ya da webhook’lar',
     'Our account or team': 'Hesabımız ya da ekibimiz',
     'Something else': 'Başka bir konu',
-    'Ask 2earl about a case, an invoice or the integration. We answer here and email whoever asked.':
-      '2earl’e bir dosya, fatura ya da entegrasyonla ilgili soru sorun. Yanıtı burada veririz ve soran kişiye e-postayla haber veririz.',
-    '2earl answered your message': '2earl mesajınızı yanıtladı',
+    'Ask Emanet about a case, an invoice or the integration. We answer here and email whoever asked.':
+      'Emanet’e bir dosya, fatura ya da entegrasyonla ilgili soru sorun. Yanıtı burada veririz ve soran kişiye e-postayla haber veririz.',
+    'Emanet answered your message': 'Emanet mesajınızı yanıtladı',
     'Read the answer': 'Yanıtı okuyun',
     'Ask about this case': 'Bu dosya hakkında soru sor',
     'Ask about this invoice': 'Bu fatura hakkında soru sor',
@@ -374,7 +374,7 @@ export const tr: Catalog = {
     'To keep a copy, use your browser’s Print and choose Save as PDF.':
       'Kopyasını saklamak için tarayıcınızın Yazdır seçeneğinde PDF olarak kaydet’i seçin.',
     'What is it about?': 'Konu nedir?',
-    '2earl answered': '2earl yanıtladı',
+    'Emanet answered': 'Emanet yanıtladı',
     Solved: 'Çözüldü',
     'Your team': 'Ekibiniz',
     'Your reply': 'Yanıtınız',
@@ -400,8 +400,8 @@ export const tr: Catalog = {
     'Switch organization': 'Kuruluş değiştir',
     'Sign in': 'Giriş yap',
     'Sign out': 'Çıkış yap',
-    'Emanet is a private service of 2earl, not a public authority.':
-      'Emanet, 2earl’ün özel bir hizmetidir; kamu kurumu değildir.',
+    'Emanet is a private service, not a public authority.':
+      'Emanet özel bir hizmettir; kamu kurumu değildir.',
     Privacy: 'Gizlilik',
     Terms: 'Koşullar',
     Language: 'Dil',
@@ -411,13 +411,12 @@ export const tr: Catalog = {
     'Find vehicles that carry your seizure orders.': 'Yakalama şerhi koyduğunuz araçları bulun.',
     'Add the vehicles your enforcement files allow you to take. Verified field agents look for them, report them to the police, and follow them to a custodian car park. You see each step, and you pay only for vehicles that reach custody.':
       'İcra dosyalarınızın el koymanıza izin verdiği araçları ekleyin. Kimliği doğrulanmış saha görevlileri araçları arar, polise bildirir ve yediemin otoparkına kadar takip eder. Her adımı görürsünüz; yalnızca yediemine ulaşan araçlar için ödersiniz.',
-    'Sign in with 2earl': '2earl ile giriş yap',
     'Upload by form, CSV or API. Get notified by webhook.':
       'Form, CSV veya API ile yükleyin. Webhook ile haber alın.',
     'Agents never see a debtor’s name or debt.':
       'Görevliler borçlunun adını veya borcunu hiçbir zaman görmez.',
-    'Access only for organizations set up by 2earl.':
-      'Yalnızca 2earl’ün tanımladığı kuruluşlar erişebilir.',
+    'Access only for organizations set up by Emanet.':
+      'Yalnızca Emanet’in tanımladığı kuruluşlar erişebilir.',
 
     // Organizations
     'No organization yet': 'Henüz kuruluş yok',
@@ -427,12 +426,12 @@ export const tr: Catalog = {
     'Not active yet': 'Henüz etkin değil',
     'Emanet isn’t turned on yet': 'Emanet henüz açılmadı',
     'Emanet is paused for this organization': 'Emanet bu kuruluş için durduruldu',
-    'This organization is set up, but 2earl hasn’t turned Emanet on for it in your 2earl account yet. It happens once the agreement is in place; write to iletisim@emanet.dev if it takes long.':
-      'Bu kuruluş kuruldu, ancak 2earl henüz 2earl hesabınızda bu kuruluş için Emanet’i açmadı. Sözleşme yapıldığında açılır; uzun sürerse iletisim@emanet.dev adresine yazın.',
-    '2earl has paused this organization’s use of Emanet. Write to iletisim@emanet.dev if you think that’s a mistake.':
-      '2earl bu kuruluşun Emanet kullanımını durdurdu. Bunun bir hata olduğunu düşünüyorsanız iletisim@emanet.dev adresine yazın.',
-    '2earl hasn’t activated this organization in Emanet yet.':
-      '2earl bu kuruluşu Emanet’te henüz etkinleştirmedi.',
+    'This organization is set up, but Emanet isn’t turned on for it yet. It happens once the agreement is in place; write to iletisim@emanet.dev if it takes long.':
+      'Bu kuruluş kuruldu, ancak Emanet bu kuruluş için henüz açılmadı. Sözleşme yapıldığında açılır; uzun sürerse iletisim@emanet.dev adresine yazın.',
+    'This organization’s use of Emanet is paused. Write to iletisim@emanet.dev if you think that’s a mistake.':
+      'Bu kuruluşun Emanet kullanımı durduruldu. Bunun bir hata olduğunu düşünüyorsanız iletisim@emanet.dev adresine yazın.',
+    'This organization hasn’t been activated in Emanet yet.':
+      'Bu kuruluş Emanet’te henüz etkinleştirilmedi.',
     'This organization doesn’t exist or you aren’t a member.':
       'Bu kuruluş yok ya da üyesi değilsiniz.',
 
@@ -458,8 +457,8 @@ export const tr: Catalog = {
     'Next page': 'Sonraki sayfa',
 
     // Case
-    '2earl staff are checking this vehicle’s identity (chassis number or plate). Agents don’t see it until then.':
-      '2earl ekibi bu aracın kimliğini (şasi numarası veya plaka) kontrol ediyor. O zamana kadar görevliler aracı görmez.',
+    'Emanet staff are checking this vehicle’s identity (chassis number or plate). Agents don’t see it until then.':
+      'Emanet ekibi bu aracın kimliğini (şasi numarası veya plaka) kontrol ediyor. O zamana kadar görevliler aracı görmez.',
     'Chassis number (VIN)': 'Şasi numarası (VIN)',
     'Year and colour': 'Yıl ve renk',
     'Enforcement office': 'İcra dairesi',
@@ -539,8 +538,8 @@ export const tr: Catalog = {
       'Bu referans başka bir şasi numarasıyla oluşturulmuş.',
     'Someone changed this vehicle at the same moment. Send it again.':
       'Bu araç aynı anda değiştirildi. Yeniden gönderin.',
-    'Your organization has no price list yet. Ask 2earl to set it up.':
-      'Kuruluşunuzun henüz fiyat listesi yok. 2earl’den tanımlamasını isteyin.',
+    'Your organization has no price list yet. Ask Emanet to set it up.':
+      'Kuruluşunuzun henüz fiyat listesi yok. Emanet’ten tanımlamasını isteyin.',
     'Your organization isn’t active in Emanet.': 'Kuruluşunuz Emanet’te etkin değil.',
     'A field has a value that isn’t allowed.': 'Bir alanın değeri izin verilenlerden değil.',
     'A field isn’t known for your organization.': 'Bir alan kuruluşunuz için tanımlı değil.',
@@ -615,8 +614,8 @@ export const tr: Catalog = {
       'Bu kuruluşun 25 anahtarı var. Önce birini iptal edin.',
 
     // Webhooks
-    'We call your address when a vehicle reaches custody, a case expires, 2earl rejects a case it couldn’t identify, or an invoice is issued. Each call is signed: check the <0/> header with the secret.':
-      'Bir araç yedieminde teslim alındığında, bir dosyanın süresi dolduğunda, 2earl kimliğini doğrulayamadığı bir dosyayı reddettiğinde ya da fatura kesildiğinde adresinizi çağırırız. Her çağrı imzalıdır: <0/> başlığını gizli anahtarla doğrulayın.',
+    'We call your address when a vehicle reaches custody, a case expires, Emanet rejects a case it couldn’t identify, or an invoice is issued. Each call is signed: check the <0/> header with the secret.':
+      'Bir araç yedieminde teslim alındığında, bir dosyanın süresi dolduğunda, Emanet kimliğini doğrulayamadığı bir dosyayı reddettiğinde ya da fatura kesildiğinde adresinizi çağırırız. Her çağrı imzalıdır: <0/> başlığını gizli anahtarla doğrulayın.',
     'Copy the signing secret now. It won’t be shown again.':
       'İmza anahtarını şimdi kopyalayın. Bir daha gösterilmeyecek.',
     Events: 'Olaylar',
@@ -751,14 +750,14 @@ export const tr: Catalog = {
     'Joining Emanet': 'Emanet’e katılım',
     Invitation: 'Davet',
     '<0/> is invited to Emanet': '<0/> Emanet’e davet edildi',
-    '2earl invites you to set up <0/> on Emanet. It takes four steps: your organization, the company’s details, a few documents, and the agreement. 2earl then checks everything and activates your account.':
-      '2earl sizi <0/> için Emanet hesabını kurmaya davet ediyor. Dört adım var: kuruluşunuz, şirket bilgileri, birkaç belge ve sözleşme. Ardından 2earl her şeyi kontrol edip hesabınızı etkinleştirir.',
+    'You’re invited to set up <0/> on Emanet. It takes four steps: your organization, the company’s details, a few documents, and the agreement. We then check everything and activate your account.':
+      '<0/> için Emanet hesabını kurmaya davetlisiniz. Dört adım var: kuruluşunuz, şirket bilgileri, birkaç belge ve sözleşme. Ardından her şeyi kontrol edip hesabınızı etkinleştiririz.',
     Invited: 'Davet edilen',
     'Link valid until': 'Bağlantının son geçerlilik tarihi',
-    'Sign in, or create your 2earl account, with the address the invitation went to: <0/>.':
-      'Davetin gönderildiği adresle giriş yapın veya 2earl hesabı oluşturun: <0/>.',
-    'You’re signed in with an account that doesn’t use <0/>. Sign out and sign in with that address, or add it to your account at login.2earl.com.':
-      '<0/> adresini kullanmayan bir hesapla giriş yaptınız. Çıkış yapıp o adresle giriş yapın veya adresi login.2earl.com’da hesabınıza ekleyin.',
+    'Sign in, or create an account, with the address the invitation went to: <0/>.':
+      'Davetin gönderildiği adresle giriş yapın veya hesap oluşturun: <0/>.',
+    'You’re signed in with an account that doesn’t use <0/>. Sign out and sign in with that address, or add it in your <1>account settings</1>.':
+      '<0/> adresini kullanmayan bir hesapla giriş yaptınız. Çıkış yapıp o adresle giriş yapın veya adresi <1>hesap ayarlarınızda</1> ekleyin.',
     Start: 'Başla',
     'Another account has already started this invitation. Ask the person who did to finish it, or write to iletisim@emanet.dev.':
       'Bu daveti başka bir hesap başlattı. Başlatan kişiden tamamlamasını isteyin veya iletisim@emanet.dev adresine yazın.',
@@ -769,31 +768,31 @@ export const tr: Catalog = {
     Agreement: 'Sözleşme',
     Done: 'Tamam',
     'To do': 'Yapılacak',
-    '2earl asked for a change: <0/>': '2earl bir düzeltme istedi: <0/>',
-    'You accepted the agreement on <0/>. 2earl is checking your details and documents and will email you when <1/> is active.':
-      'Sözleşmeyi <0/> tarihinde onayladınız. 2earl bilgilerinizi ve belgelerinizi inceliyor; <1/> etkinleştiğinde size e-posta gönderecek.',
+    'Emanet asked for a change: <0/>': 'Emanet bir düzeltme istedi: <0/>',
+    'You accepted the agreement on <0/>. Emanet is checking your details and documents and will email you when <1/> is active.':
+      'Sözleşmeyi <0/> tarihinde onayladınız. Emanet bilgilerinizi ve belgelerinizi inceliyor; <1/> etkinleştiğinde size e-posta gönderecek.',
     '<0/> is active.': '<0/> etkin.',
     'Go to <0/>': '<0/> sayfasına git',
-    '2earl couldn’t approve this application: <0/>': '2earl bu başvuruyu onaylayamadı: <0/>',
-    '2earl cancelled this invitation.': '2earl bu daveti iptal etti.',
-    'This invitation has expired. Ask 2earl for a new link at iletisim@emanet.dev.':
-      'Bu davetin süresi doldu. iletisim@emanet.dev adresinden 2earl’den yeni bir bağlantı isteyin.',
+    'Emanet couldn’t approve this application: <0/>': 'Emanet bu başvuruyu onaylayamadı: <0/>',
+    'Emanet cancelled this invitation.': 'Emanet bu daveti iptal etti.',
+    'This invitation has expired. Ask Emanet for a new link at iletisim@emanet.dev.':
+      'Bu davetin süresi doldu. Yeni bir bağlantı için iletisim@emanet.dev adresine yazın.',
     Continue: 'Devam et',
     'Download the accepted agreement': 'Onaylanan sözleşmeyi indir',
     'Complete the steps by <0/>.': 'Adımları <0/> tarihine kadar tamamlayın.',
-    'Thank you. 2earl has been told.': 'Teşekkürler. 2earl’e bildirildi.',
+    'Thank you. We’ve been told.': 'Teşekkürler. Ekibimize bildirildi.',
     'Use an organization you already manage': 'Yönettiğiniz bir kuruluşu kullanın',
     'Use this organization': 'Bu kuruluşu kullan',
     'Your organization': 'Kuruluşunuz',
-    'Your colleagues sign in to Emanet as members of the company’s 2earl organization. You’ll be its owner and can invite them, give roles and require two-step sign-in, at login.2earl.com.':
-      'İş arkadaşlarınız Emanet’e şirketin 2earl kuruluşunun üyeleri olarak giriş yapar. Kuruluşun sahibi siz olursunuz; login.2earl.com’da onları davet edebilir, rol verebilir ve iki adımlı girişi zorunlu kılabilirsiniz.',
+    'Your colleagues sign in to Emanet as members of the company’s organization. You’ll be its owner and can invite them, give roles and require two-step sign-in, in your account settings.':
+      'İş arkadaşlarınız Emanet’e şirketin kuruluşunun üyeleri olarak giriş yapar. Kuruluşun sahibi siz olursunuz; hesap ayarlarınızda onları davet edebilir, rol verebilir ve iki adımlı girişi zorunlu kılabilirsiniz.',
     'Linked: <0/>': 'Bağlandı: <0/>',
     'An organization is linked.': 'Bir kuruluş bağlandı.',
     'Create the company’s organization': 'Şirketin kuruluşunu oluşturun',
     'Organization name': 'Kuruluş adı',
     'Create organization': 'Kuruluş oluştur',
-    'As on your trade registry and tax records. They go into the agreement and onto 2earl’s invoices.':
-      'Ticaret sicili ve vergi kayıtlarınızdaki gibi. Bu bilgiler sözleşmeye ve 2earl’ün faturalarına girer.',
+    'As on your trade registry and tax records. They go into the agreement and onto Emanet’s invoices.':
+      'Ticaret sicili ve vergi kayıtlarınızdaki gibi. Bu bilgiler sözleşmeye ve Emanet’in faturalarına girer.',
     'Back to overview': 'Başvuru özetine dön',
     'Onboarding steps': 'Başvuru adımları',
     'These details can no longer be edited.': 'Bu bilgiler artık düzenlenemez.',
@@ -814,7 +813,7 @@ export const tr: Catalog = {
     'optional; for formal notices': 'isteğe bağlı; resmî bildirimler için',
     'Registered address': 'Kayıtlı adres',
     'The company is registered for e-invoice (e-Fatura)': 'Şirket e-Fatura mükellefidir',
-    '2earl issues e-Fatura when registered, otherwise e-Arşiv.':
+    'Emanet issues e-Fatura when registered, otherwise e-Arşiv.':
       'Kayıtlıysa e-Fatura, değilse e-Arşiv fatura düzenlenir.',
     'Who signs': 'İmza yetkilisi',
     'The authorised signatory named on the signature circular.':
@@ -824,15 +823,15 @@ export const tr: Catalog = {
     Title: 'Unvanı',
     'e.g. Deputy General Manager': 'ör. Genel Müdür Yardımcısı',
     Contacts: 'İletişim',
-    'Where 2earl sends invoices and day-to-day operational notices.':
-      '2earl’ün faturaları ve günlük operasyon bildirimlerini göndereceği kişiler.',
+    'Where Emanet sends invoices and day-to-day operational notices.':
+      'Emanet’in faturaları ve günlük operasyon bildirimlerini göndereceği kişiler.',
     'Invoices to': 'Fatura adresi',
     'Operations contact': 'Operasyon sorumlusu',
     'Operations email': 'Operasyon e-postası',
     'Operations phone': 'Operasyon telefonu',
     'Save and continue': 'Kaydet ve devam et',
-    '2earl needs the signature circular (imza sirküleri) of the person who signs and the company’s tax certificate (vergi levhası). Add the Trade Registry Gazette if the signatory’s authority is there. PDF, JPEG or PNG, up to 10 MB each.':
-      '2earl’ün imza yetkilisinin imza sirkülerine ve şirketin vergi levhasına ihtiyacı var. İmza yetkisi Ticaret Sicili Gazetesi’nde yer alıyorsa onu da ekleyin. PDF, JPEG veya PNG; her biri en fazla 10 MB.',
+    'Emanet needs the signature circular (imza sirküleri) of the person who signs and the company’s tax certificate (vergi levhası). Add the Trade Registry Gazette if the signatory’s authority is there. PDF, JPEG or PNG, up to 10 MB each.':
+      'İmza yetkilisinin imza sirkülerine ve şirketin vergi levhasına ihtiyacımız var. İmza yetkisi Ticaret Sicili Gazetesi’nde yer alıyorsa onu da ekleyin. PDF, JPEG veya PNG; her biri en fazla 10 MB.',
     'Still needed:': 'Eksik olanlar:',
     Document: 'Belge',
     File: 'Dosya',
@@ -846,7 +845,7 @@ export const tr: Catalog = {
     'Wet-signed agreement': 'Islak imzalı sözleşme',
     'Other document': 'Diğer belge',
     'In progress': 'Devam ediyor',
-    'Waiting for 2earl': '2earl’ün onayı bekleniyor',
+    'Waiting for Emanet': 'Emanet’in onayı bekleniyor',
     Active: 'Etkin',
     'Not approved': 'Onaylanmadı',
     Cancelled: 'İptal edildi',
@@ -870,10 +869,10 @@ export const tr: Catalog = {
     'Link your organization and give the company’s details first: the agreement is written with them.':
       'Önce kuruluşunuzu bağlayın ve şirket bilgilerini girin: sözleşme bu bilgilerle hazırlanır.',
     'Accepted by <0/> (<1/>) on <2/>.': '<2/> tarihinde <0/> (<1/>) tarafından onaylandı.',
-    'Read it through, with the fees in Annex 2. Accepting here is a binding electronic acceptance; 2earl keeps the exact text, your name, title, time and IP address. If the company also wants a wet-signed copy, download the text, sign it and upload it as a document.':
-      'Ek-2’deki ücretlerle birlikte baştan sona okuyun. Buradaki onay bağlayıcı bir elektronik kabuldür; 2earl metnin aynısını, adınızı, unvanınızı, zamanı ve IP adresinizi saklar. Şirket ayrıca ıslak imzalı bir nüsha isterse metni indirip imzalayın ve belge olarak yükleyin.',
-    'This invitation link doesn’t work. It may have been replaced by a newer one; use the link in the latest email from 2earl.':
-      'Bu davet bağlantısı çalışmıyor. Yerine daha yeni bir bağlantı gönderilmiş olabilir; 2earl’den gelen son e-postadaki bağlantıyı kullanın.',
+    'Read it through, with the fees in Annex 2. Accepting here is a binding electronic acceptance; Emanet keeps the exact text, your name, title, time and IP address. If the company also wants a wet-signed copy, download the text, sign it and upload it as a document.':
+      'Ek-2’deki ücretlerle birlikte baştan sona okuyun. Buradaki onay bağlayıcı bir elektronik kabuldür; Emanet metnin aynısını, adınızı, unvanınızı, zamanı ve IP adresinizi saklar. Şirket ayrıca ıslak imzalı bir nüsha isterse metni indirip imzalayın ve belge olarak yükleyin.',
+    'This invitation link doesn’t work. It may have been replaced by a newer one; use the link in the latest email from Emanet.':
+      'Bu davet bağlantısı çalışmıyor. Yerine daha yeni bir bağlantı gönderilmiş olabilir; Emanet’ten gelen son e-postadaki bağlantıyı kullanın.',
     'Another account has already started this invitation.': 'Bu daveti başka bir hesap başlattı.',
     'This step can’t be changed any more.': 'Bu adım artık değiştirilemez.',
     'Choose an organization.': 'Bir kuruluş seçin.',
@@ -883,8 +882,8 @@ export const tr: Catalog = {
     'A field isn’t valid. Check it and try again.':
       'Bir alan geçersiz. Kontrol edip yeniden deneyin.',
     'Enter a name for the organization.': 'Kuruluş için bir ad girin.',
-    'Your account is in as many organizations as it can be. Leave one at login.2earl.com.':
-      'Hesabınız olabileceği en fazla sayıda kuruluşta. login.2earl.com’da birinden ayrılın.',
+    'Your account is in as many organizations as it can be. Leave one in your account settings.':
+      'Hesabınız olabileceği en fazla sayıda kuruluşta. Hesap ayarlarınızda birinden ayrılın.',
     'Your account doesn’t use the address the invitation went to.':
       'Hesabınız davetin gönderildiği adresi kullanmıyor.',
     'This invitation can’t create an organization. Write to iletisim@emanet.dev.':
@@ -920,19 +919,19 @@ export const tr: Catalog = {
     'That didn’t work. Try again.': 'Bu işlem olmadı. Yeniden deneyin.',
     'This application doesn’t exist.': 'Bu başvuru yok.',
     'There is no text yet.': 'Henüz metin yok.',
-    '2earl is completing its own details in the agreement. You can read it now and accept it once that’s done, usually within a working day.':
-      '2earl sözleşmedeki kendi bilgilerini tamamlıyor. Sözleşmeyi şimdi okuyabilir, bu işlem bitince (genellikle bir iş günü içinde) onaylayabilirsiniz.',
-    '2earl is completing its own details in the agreement. Try again shortly.':
-      '2earl sözleşmedeki kendi bilgilerini tamamlıyor. Kısa süre sonra yeniden deneyin.',
+    'Emanet is completing its own details in the agreement. You can read it now and accept it once that’s done, usually within a working day.':
+      'Emanet sözleşmedeki kendi bilgilerini tamamlıyor. Sözleşmeyi şimdi okuyabilir, bu işlem bitince (genellikle bir iş günü içinde) onaylayabilirsiniz.',
+    'Emanet is completing its own details in the agreement. Try again shortly.':
+      'Emanet sözleşmedeki kendi bilgilerini tamamlıyor. Kısa süre sonra yeniden deneyin.',
 
     // Timelines, custody documents, invoices, reports
     'What happened': 'Neler oldu',
     Changed: 'Değiştirildi',
-    'Vehicle checked by 2earl': 'Araç 2earl tarafından doğrulandı',
-    'Not accepted by 2earl': '2earl tarafından kabul edilmedi',
+    'Vehicle checked by Emanet': 'Araç Emanet tarafından doğrulandı',
+    'Not accepted by Emanet': 'Emanet tarafından kabul edilmedi',
     'Custody documents': 'Teslim belgeleri',
-    'Accepted by 2earl when it confirmed the delivery. Each file’s SHA-256 lets you check that it hasn’t changed since.':
-      '2earl teslimi onaylarken kabul etti. Her dosyanın SHA-256 özetiyle, o zamandan beri değişmediğini kontrol edebilirsiniz.',
+    'Accepted by Emanet when it confirmed the delivery. Each file’s SHA-256 lets you check that it hasn’t changed since.':
+      'Emanet teslimi onaylarken kabul etti. Her dosyanın SHA-256 özetiyle, o zamandan beri değişmediğini kontrol edebilirsiniz.',
     Taken: 'Çekilme',
     'SHA-256': 'SHA-256',
     'Custodian’s receipt': 'Yediemin teslim tutanağı',
@@ -1003,8 +1002,8 @@ export const tr: Catalog = {
     'Confirmed one case.': 'Bir dosya onaylandı.',
     'Confirmed {0} cases.': '{0} dosya onaylandı.',
     'Not confirmed': 'Onaylanmadı',
-    'This vehicle has been reported as delivered to a custodian car park, and 2earl is checking it. The case can’t be changed or withdrawn until that is decided.':
-      'Bu aracın yediemin otoparkına teslim edildiği bildirildi ve 2earl bildirimi inceliyor. Karar verilene kadar dosya değiştirilemez veya geri çekilemez.',
+    'This vehicle has been reported as delivered to a custodian car park, and Emanet is checking it. The case can’t be changed or withdrawn until that is decided.':
+      'Bu aracın yediemin otoparkına teslim edildiği bildirildi ve Emanet bildirimi inceliyor. Karar verilene kadar dosya değiştirilemez veya geri çekilemez.',
     'In the last {0} days, 3 in 4 questions got a first answer within an hour.':
       'Son {0} günde soruların 4’te 3’ü bir saat içinde ilk yanıtını aldı.',
     'In the last {0} days, 3 in 4 questions got a first answer within {1} hours.':
@@ -1012,10 +1011,10 @@ export const tr: Catalog = {
     'In the last {0} days, 3 in 4 questions got a first answer within {1} days.':
       'Son {0} günde soruların 4’te 3’ü {1} gün içinde ilk yanıtını aldı.',
     'Something went wrong': 'Bir sorun oluştu',
-    'That didn’t work, and 2earl has been told. Try again in a moment.':
-      'İşlem tamamlanamadı; 2earl’e bildirildi. Biraz sonra yeniden deneyin.',
+    'That didn’t work, and we’ve been told. Try again in a moment.':
+      'İşlem tamamlanamadı; ekibimize bildirildi. Biraz sonra yeniden deneyin.',
     'API documentation': 'API belgeleri',
-    'Ask 2earl about this case': 'Bu dosyayı 2earl’e sorun',
+    'Ask Emanet about this case': 'Bu dosyayı Emanet’e sorun',
     Auditor: 'Denetçi',
     'Cases by status': 'Duruma göre dosyalar',
     'Find a case': 'Dosya bul',
@@ -1048,8 +1047,8 @@ export const tr: Catalog = {
     'You pay only for vehicles confirmed in a custodian car park.':
       'Yalnızca yediemine teslimi doğrulanan araçlar için ödeme yaparsınız.',
     'Sign in to your organization': 'Kurumunuza giriş yapın',
-    'Single sign-on with 2earl · Two-factor authentication supported':
-      '2earl ile tek oturum açma · İki adımlı doğrulama desteklenir',
+    'Single sign-on · Two-factor authentication supported':
+      'Tek oturum açma · İki adımlı doğrulama desteklenir',
     'New organization?': 'Yeni kurum musunuz?',
     'Pick the organization you want to work in.': 'Çalışmak istediğiniz kurumu seçin.',
     'Show all cases': 'Tüm dosyaları göster',

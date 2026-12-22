@@ -73,7 +73,7 @@ describe('joining Emanet', () => {
     expect(first).toContain('Your move: create the company’s organization.');
     expect(first).toContain('class="journey"');
     expect(first).toContain(`href="/onboarding/${id}/org">Continue`);
-    expect(first).toContain('Approval by 2earl');
+    expect(first).toContain('Approval by Emanet');
     await post(`/onboarding/${id}/org`, cookie, { mode: 'new', name: 'Örnek Bank' });
     await post(`/onboarding/${id}/details`, cookie, DETAILS);
     const docs = await view();
@@ -85,7 +85,7 @@ describe('joining Emanet', () => {
     await coreHooks().testDraftOnly(true);
     try {
       const waits = await view();
-      expect(waits).toContain('2earl is completing its own details in the agreement.');
+      expect(waits).toContain('Emanet is completing its own details in the agreement.');
       expect(waits).toContain('journey-turn theirs');
     } finally {
       await coreHooks().testDraftOnly(false);
@@ -180,7 +180,7 @@ describe('joining Emanet', () => {
     const overview = await (
       await request(`/onboarding/${id}?signed=1`, { headers: { Cookie: aal2 } })
     ).text();
-    expect(overview).toContain('2earl is checking');
+    expect(overview).toContain('Emanet is checking');
     const download = await request(`/onboarding/${id}/agreement.txt`, {
       headers: { Cookie: aal2 },
     });
@@ -201,7 +201,7 @@ describe('joining Emanet', () => {
         await request(`/onboarding/${id}/agreement`, { headers: { Cookie: aal2 } })
       ).text();
       expect(page).toContain('EMANET HİZMET SÖZLEŞMESİ');
-      expect(page).toContain('2earl is completing its own details');
+      expect(page).toContain('Emanet is completing its own details');
       expect(page).not.toContain('Accept the agreement');
       const refused = await post(`/onboarding/${id}/agreement`, aal2, {
         version: 'v',

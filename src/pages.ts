@@ -118,7 +118,7 @@ const DESTINATION: Record<
   },
   merkez: {
     title: 'Emanet Merkez',
-    text: '2earl staff: reviews, partners, agents and payments.',
+    text: 'Emanet staff: reviews, partners, agents and payments.',
     href: `${MERKEZ_ORIGIN}/`,
     glyph: 'settings',
   },
@@ -137,7 +137,7 @@ export function whereTo(nav: Nav, places: Destination[]): string {
   return layout(
     'Where to?',
     nav,
-    `${pageHead({ title: 'Where to?', lede: 'Your 2earl account works in more than one Emanet app. Choose one; you can switch any time from emanet.dev.' })}
+    `${pageHead({ title: 'Where to?', lede: 'Your account works in more than one Emanet app. Choose one; you can switch any time from emanet.dev.' })}
      <ul class="rows destinations">${places
        .map((d) => {
          const p = DESTINATION[d];
@@ -184,7 +184,7 @@ export function layout(title: string, nav: Nav, body: string): string {
         ${org.role === 'owner' || org.role === 'admin' ? link('integrations', `/o/${org.id}/keys`, 'plug') : ''}
         <a href="/docs/api">${icon('code')}<span>API documentation</span></a>
         ${group('Organization')}
-        <a href="${LOGIN_ORIGIN}/orgs/${esc(org.id)}#members-heading" target="_blank" rel="noopener" title="Opens login.2earl.com in a new tab">${icon('agents')}<span>${org.role === 'owner' || org.role === 'admin' ? 'Team and roles' : 'Team'}</span>${icon('external')}</a>
+        <a href="${LOGIN_ORIGIN}/orgs/${esc(org.id)}#members-heading" target="_blank" rel="noopener" title="Opens your account settings in a new tab">${icon('agents')}<span>${org.role === 'owner' || org.role === 'admin' ? 'Team and roles' : 'Team'}</span>${icon('external')}</a>
       </nav>`
     : '';
   const account = nav.signedIn
@@ -231,13 +231,13 @@ ${topbar}
 <main id="main">
 ${
   org && nav.answers && nav.current !== 'support'
-    ? `<a class="ask-banner" href="/o/${esc(org.id)}/support">${icon('mail')}<span><strong>2earl answered your message</strong> Read the answer</span></a>`
+    ? `<a class="ask-banner" href="/o/${esc(org.id)}/support">${icon('mail')}<span><strong>Emanet answered your message</strong> Read the answer</span></a>`
     : ''
 }
 ${wrapTables(body)}
 </main>
 <footer>
-  <span>Emanet is a private service of 2earl, not a public authority.</span>
+  <span>Emanet is a private service, not a public authority.</span>
   <span><a href="https://emanet.dev/gizlilik">Privacy notice</a> · <a href="https://emanet.dev/kullanim-sartlari">Terms of use</a> · <a href="https://emanet.dev/cerezler">Cookies</a> · <a href="mailto:iletisim@emanet.dev">Contact</a> · <a href="/docs/api">API</a></span>
   ${languageSwitcher()}
 </footer>
@@ -273,7 +273,7 @@ export function crumbs(items: string[]): string {
 function caseStages(statusNow: CaseStatus): string {
   if (statusNow === 'withdrawn' || statusNow === 'expired') return '';
   const now = statusNow === 'pending_identity' ? 1 : statusNow === 'active' ? 2 : 4;
-  const names = ['Added', '2earl checks the vehicle', 'Agents are looking', 'In custody'];
+  const names = ['Added', 'Emanet checks the vehicle', 'Agents are looking', 'In custody'];
   return `<ol class="progress stages" aria-label="Where this case is">${names
     .map(
       (name, i) =>
@@ -328,11 +328,11 @@ export function home(): string {
           <span class="auth-emblem">${icon('lock')}</span>
           <div>
             <h2>Sign in to your organization</h2>
-            <p class="hint">Access only for organizations set up by 2earl.</p>
+            <p class="hint">Access only for organizations set up by Emanet.</p>
           </div>
         </div>
-        <a class="button auth-cta" href="/signin"><span>Sign in with 2earl</span>${icon('arrow')}</a>
-        <p class="auth-trust">${icon('privacy')}<span>Single sign-on with 2earl · Two-factor authentication supported</span></p>
+        <a class="button auth-cta" href="/signin"><span>Sign in</span>${icon('arrow')}</a>
+        <p class="auth-trust">${icon('privacy')}<span>Single sign-on · Two-factor authentication supported</span></p>
         <div class="auth-divider"><span>New organization?</span></div>
         <a class="button secondary auth-secondary" href="/request">Ask for an invitation</a>
         <p class="auth-foot">New to Emanet? <a href="https://emanet.dev">See how it works</a> · <a href="mailto:iletisim@emanet.dev">iletisim@emanet.dev</a></p>
@@ -718,7 +718,7 @@ export function caseDetail(
     title: 'Status',
     body: `<p class="case-plate">${plate(c.vehicle.plate, 'large')}</p>
        ${caseStages(c.status)}
-       ${c.status === 'pending_identity' ? '<p class="hint">2earl staff are checking this vehicle’s identity (chassis number or plate). Agents don’t see it until then.</p>' : ''}
+       ${c.status === 'pending_identity' ? '<p class="hint">Emanet staff are checking this vehicle’s identity (chassis number or plate). Agents don’t see it until then.</p>' : ''}
        ${facts([
          ['Fee', lira(c.fee_kurus)],
          ['Last confirmed', day(c.last_confirmed_at)],
@@ -995,8 +995,8 @@ export type KeysOutcome =
 /** login's refusals (src/keys.ts), in words. */
 const KEY_ERRORS: Record<string, string> = {
   second_factor_required: 'Changing API keys needs a second factor in the last 15 minutes.',
-  not_admin: 'Only an owner or admin of this organization on login.2earl.com can manage API keys.',
-  login_unavailable: 'login.2earl.com can’t be reached just now. Try again in a minute.',
+  not_admin: 'Only an owner or admin of this organization can manage API keys.',
+  login_unavailable: 'The sign-in service can’t be reached just now. Try again in a minute.',
   invalid_credential: 'Fill in the fields for the way you chose.',
   invalid_keys:
     'That isn’t a public key we can read. Paste a PEM public key, a certificate, a JWK or a JWK set.',
@@ -1085,7 +1085,8 @@ export function keysPage(
   const base = `/o/${esc(org.id)}/keys`;
   const { fresh, keys } = view;
   const verify = `<a href="/signin?second_factor=1&amp;return=${encodeURIComponent(base)}">Verify it now</a>`;
-  const reason = (r: string) => KEY_ERRORS[r] ?? `login.2earl.com refused the change (${esc(r)}).`;
+  const reason = (r: string) =>
+    KEY_ERRORS[r] ?? `The sign-in service refused the change (${esc(r)}).`;
 
   let notice = '';
   const out = view.outcome;
@@ -1179,7 +1180,7 @@ curl ${view.resource}/api/v1/cases -H "Authorization: Bearer $ACCESS_TOKEN"`;
     { ...nav, current: 'integrations' },
     `${integrationTabs(org.id, 'keys')}${pageHead({
       title: 'API keys',
-      lede: 'Your systems call the Emanet API with a token from login.2earl.com that lasts 15 minutes. A key says which system may get one, and how it proves it: a public key, a key set address, your pipeline’s or cloud’s own identity, or a secret.',
+      lede: 'Your systems call the Emanet API with a token that lasts 15 minutes. A key says which system may get one, and how it proves it: a public key, a key set address, your pipeline’s or cloud’s own identity, or a secret.',
       actions: `<a class="button secondary" href="/docs/api#auth">${icon('code')}<span>API reference</span></a>`,
     })}
      ${notice}
@@ -1342,7 +1343,7 @@ export function webhooksPage(
     { ...nav, current: 'integrations' },
     `${integrationTabs(org.id, 'webhooks')}${pageHead({
       title: 'Webhooks',
-      lede: 'We call your address when a vehicle reaches custody, a case expires, 2earl rejects a case it couldn’t identify, or an invoice is issued. Each call is signed with the webhook’s own secret: we make it when you add the webhook and show it to you once. Check the <code translate="no">Emanet-Signature</code> header with it, as the <a href="/docs/api#webhooks">API documentation</a> shows.',
+      lede: 'We call your address when a vehicle reaches custody, a case expires, Emanet rejects a case it couldn’t identify, or an invoice is issued. Each call is signed with the webhook’s own secret: we make it when you add the webhook and show it to you once. Check the <code translate="no">Emanet-Signature</code> header with it, as the <a href="/docs/api#webhooks">API documentation</a> shows.',
       actions: `<a class="button secondary" href="/docs/api#webhooks">${icon('code')}<span>API reference</span></a>`,
     })}
      ${error ? `<p class="error" role="alert">${esc(error)}</p>` : ''}

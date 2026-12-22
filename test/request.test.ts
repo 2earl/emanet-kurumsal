@@ -35,7 +35,7 @@ describe('asking for an invitation', () => {
     const wrong = await post('/request', cookie, form({ contactEmail: 'someone@else.example' }));
     expect(wrong.status).toBe(400);
     const wrongText = await wrong.text();
-    expect(wrongText).toContain('Use an email address on your 2earl account');
+    expect(wrongText).toContain('Use an email address on your account');
     expect(wrongText).toContain('value="Firma Varlık Yönetim A.Ş."');
 
     const bad = await post('/request', cookie, form({ kind: 'casino' }));

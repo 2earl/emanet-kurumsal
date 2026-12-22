@@ -40,7 +40,7 @@ const DOCUMENT_LABEL_TR: Record<DocumentKind, string> = {
 const STATUS_TEXT: Record<OnboardingStatus, string> = {
   invited: 'Invited',
   in_progress: 'In progress',
-  signed: 'Waiting for 2earl',
+  signed: 'Waiting for Emanet',
   approved: 'Active',
   rejected: 'Not approved',
   cancelled: 'Cancelled',
@@ -65,9 +65,9 @@ export function invitation(
 ): string {
   const who = data(maskEmail(i.contact_email));
   const action = {
-    signed_out: `<p>Sign in, or create your 2earl account, with the address the invitation went to: ${who}.</p>
-      <p><a class="button" href="/signin?return=${encodeURIComponent(`/join/${token}`)}">Sign in with 2earl</a></p>`,
-    wrong_address: `<p class="error">You’re signed in with an account that doesn’t use ${who}. Sign out and sign in with that address, or add it to your account at login.2earl.com.</p>
+    signed_out: `<p>Sign in, or create an account, with the address the invitation went to: ${who}.</p>
+      <p><a class="button" href="/signin?return=${encodeURIComponent(`/join/${token}`)}">Sign in</a></p>`,
+    wrong_address: `<p class="error">You’re signed in with an account that doesn’t use ${who}. Sign out and sign in with that address, or add it in your <a href="https://login.2earl.com/account/security">account settings</a>.</p>
       <form method="post" action="/signout"><button class="secondary" type="submit">Sign out</button></form>`,
     ready: `<form method="post" class="actions"><button type="submit">Start</button></form>`,
     taken: `<p class="error">Another account has already started this invitation. Ask the person who did to finish it, or write to iletisim@emanet.dev.</p>`,
@@ -76,7 +76,7 @@ export function invitation(
     'Invitation',
     nav,
     `<h1>${data(i.company)} is invited to Emanet</h1>
-     <p class="lede">2earl invites you to set up ${data(i.company)} on Emanet. It takes four steps: your organization, the company’s details, a few documents, and the agreement. 2earl then checks everything and activates your account.</p>
+     <p class="lede">You’re invited to set up ${data(i.company)} on Emanet. It takes four steps: your organization, the company’s details, a few documents, and the agreement. We then check everything and activate your account.</p>
      <div class="panel"><dl class="facts">
        <dt>Invited</dt><dd>${data(i.contact_name)}</dd>
        <dt>Link valid until</dt><dd>${day(i.expires_at)}</dd>
@@ -152,7 +152,7 @@ const COMPANY_STEP: Record<CompanyStepKey, [string, string]> = {
   details: ['Company details', 'Şirket bilgileri'],
   documents: ['Documents', 'Belgeler'],
   agreement: ['The agreement', 'Sözleşme'],
-  approve: ['Approval by 2earl', '2earl onayı'],
+  approve: ['Approval by Emanet', 'Emanet onayı'],
 };
 
 /** Whose move, in the company's words. */
@@ -173,12 +173,12 @@ function turnText(o: Onboarding): string {
       'Sıra sizde: sözleşmeyi okuyup onaylayın.',
     ],
     agreement_waits: [
-      '2earl is completing its own details in the agreement. You can accept it once that’s done, usually within a working day.',
-      '2earl sözleşmedeki kendi bilgilerini tamamlıyor. Bu bittiğinde, genellikle bir iş günü içinde, onaylayabilirsiniz.',
+      'Emanet is completing its own details in the agreement. You can accept it once that’s done, usually within a working day.',
+      'Emanet sözleşmedeki kendi bilgilerini tamamlıyor. Bu bittiğinde, genellikle bir iş günü içinde, onaylayabilirsiniz.',
     ],
     approve: [
-      '2earl is checking your details and documents. Another 2earl admin approves, and you get an email.',
-      '2earl bilgilerinizi ve belgelerinizi kontrol ediyor. Onayı başka bir 2earl yöneticisi verir; size e-posta gelir.',
+      'Emanet is checking your details and documents. Another Emanet admin approves, and you get an email.',
+      'Emanet bilgilerinizi ve belgelerinizi kontrol ediyor. Onayı başka bir Emanet yöneticisi verir; size e-posta gelir.',
     ],
   };
   const text = texts[o.journey.phase];
@@ -202,8 +202,8 @@ function companyStepBody(
               'Oluşturuldu. Çalışma arkadaşlarınız onun üyesi olarak girer.',
             )
           : L(
-              'A new 2earl organization for the company, with you as its owner.',
-              'Şirket için, sahibi siz olan yeni bir 2earl kuruluşu.',
+              'A new organization for the company, with you as its owner.',
+              'Şirket için, sahibi siz olan yeni bir kuruluş.',
             ),
       );
     case 'details':
@@ -237,8 +237,8 @@ function companyStepBody(
         state === 'done'
           ? L('Approved. The company is active.', 'Onaylandı. Şirket etkin.')
           : L(
-              'Another 2earl admin checks the details and documents and approves. You get an email.',
-              'Başka bir 2earl yöneticisi bilgileri ve belgeleri kontrol edip onaylar. Size e-posta gelir.',
+              'Another Emanet admin checks the details and documents and approves. You get an email.',
+              'Başka bir Emanet yöneticisi bilgileri ve belgeleri kontrol edip onaylar. Size e-posta gelir.',
             ),
       );
   }
@@ -265,7 +265,7 @@ function journeyList(o: Onboarding): string {
           ? `<p><a class="button" href="/onboarding/${esc(o.id)}/${step.key}">${esc(L('Continue', 'Devam et'))}</a></p>`
           : '';
       return `<li class="${step.state}"${step.state === 'now' ? ' aria-current="step"' : ''}>
-        <div class="journey-head"><h3>${heading}</h3><span class="journey-owner${step.owner === 'company' ? ' yours' : ''}">${esc(step.owner === 'company' ? L('You', 'Siz') : '2earl')}</span><span class="visually-hidden">${esc(state)}</span></div>
+        <div class="journey-head"><h3>${heading}</h3><span class="journey-owner${step.owner === 'company' ? ' yours' : ''}">${esc(step.owner === 'company' ? L('You', 'Siz') : 'Emanet')}</span><span class="visually-hidden">${esc(state)}</span></div>
         <div class="journey-body"><p>${companyStepBody(step.key, step.state, o)}</p>${continueLink}</div>
       </li>`;
     })
@@ -277,14 +277,14 @@ export function overview(nav: Nav, o: Onboarding, message: string | null): strin
   const j = o.journey;
   const closing = {
     approved: `<p class="lede">${name} is active.</p><p><a class="button" href="/o/${esc(o.org_id ?? '')}">Go to ${name}</a></p>`,
-    rejected: `<p class="error">2earl couldn’t approve this application: ${data(o.decision_reason ?? '')}</p>`,
-    cancelled: '<p class="error">2earl cancelled this invitation.</p>',
+    rejected: `<p class="error">Emanet couldn’t approve this application: ${data(o.decision_reason ?? '')}</p>`,
+    cancelled: '<p class="error">Emanet cancelled this invitation.</p>',
     expired:
-      '<p class="error">This invitation has expired. Ask 2earl for a new link at iletisim@emanet.dev.</p>',
+      '<p class="error">This invitation has expired. Ask Emanet for a new link at iletisim@emanet.dev.</p>',
   } as Partial<Record<OnboardingStatus, string>>;
   const returned =
     o.status === 'in_progress' && o.decision_reason
-      ? `<p class="error">2earl asked for a change: ${data(o.decision_reason)}</p>`
+      ? `<p class="error">Emanet asked for a change: ${data(o.decision_reason)}</p>`
       : '';
   return layout(
     'Joining Emanet',
@@ -317,7 +317,7 @@ export function orgStep(
       <header class="onboarding-head">
         <p class="onboarding-eyebrow">${data(o.details?.legalName ?? o.company)}</p>
         <h1>Your organization</h1>
-        <p class="lede">Your colleagues sign in to Emanet as members of the company’s 2earl organization. You’ll be its owner and can invite them, give roles and require two-step sign-in, at login.2earl.com.</p>
+        <p class="lede">Your colleagues sign in to Emanet as members of the company’s organization. You’ll be its owner and can invite them, give roles and require two-step sign-in, in your account settings.</p>
       </header>
       ${error(message)}
       ${
@@ -399,7 +399,7 @@ export function detailsStep(
       <header class="onboarding-head">
         <p class="onboarding-eyebrow">${companyName}</p>
         <h1>Company details</h1>
-        <p class="lede">As on your trade registry and tax records. They go into the agreement and onto 2earl’s invoices.</p>
+        <p class="lede">As on your trade registry and tax records. They go into the agreement and onto Emanet’s invoices.</p>
       </header>
       ${!editable ? '<p class="notice">These details can no longer be edited.</p>' : ''}
       ${message ? `<div class="error form-alert" role="alert">${icon('alert')}<span>${esc(message)}</span></div>` : ''}
@@ -465,7 +465,7 @@ export function detailsStep(
                   <input id="f-eInvoice" type="checkbox" name="eInvoice" value="1"${values.eInvoice === true || values.eInvoice === '1' ? ' checked' : ''}>
                   <span class="check-card-copy">
                     <strong>The company is registered for e-invoice (e-Fatura)</strong>
-                    <span>2earl issues e-Fatura when registered, otherwise e-Arşiv.</span>
+                    <span>Emanet issues e-Fatura when registered, otherwise e-Arşiv.</span>
                   </span>
                 </label>
               </div>
@@ -509,7 +509,7 @@ export function detailsStep(
               <span class="form-section-icon">${icon('mail')}</span>
               <div>
                 <h2>Contacts</h2>
-                <p>Where 2earl sends invoices and day-to-day operational notices.</p>
+                <p>Where Emanet sends invoices and day-to-day operational notices.</p>
               </div>
             </div>
           </div>
@@ -564,7 +564,7 @@ export function documentsStep(nav: Nav, o: Onboarding, message: string | null): 
       <header class="onboarding-head">
         <p class="onboarding-eyebrow">${data(o.details?.legalName ?? o.company)}</p>
         <h1>Documents</h1>
-        <p class="lede">2earl needs the signature circular (imza sirküleri) of the person who signs and the company’s tax certificate (vergi levhası). Add the Trade Registry Gazette if the signatory’s authority is there. PDF, JPEG or PNG, up to 10 MB each.</p>
+        <p class="lede">Emanet needs the signature circular (imza sirküleri) of the person who signs and the company’s tax certificate (vergi levhası). Add the Trade Registry Gazette if the signatory’s authority is there. PDF, JPEG or PNG, up to 10 MB each.</p>
       </header>
       ${error(message)}
       ${missing.length ? `<div class="panel"><p class="hint">Still needed:</p><ul class="plain">${missing.map((k) => `<li>${DOCUMENT_LABEL[k]}</li>`).join('')}</ul></div>` : ''}
@@ -640,7 +640,7 @@ export function agreementStep(
     : '';
   const signForm =
     o.status === 'in_progress' && contract && o.details && !contract.final
-      ? '<p class="notice">2earl is completing its own details in the agreement. You can read it now and accept it once that’s done, usually within a working day.</p>'
+      ? '<p class="notice">Emanet is completing its own details in the agreement. You can read it now and accept it once that’s done, usually within a working day.</p>'
       : o.status === 'in_progress' && contract && o.details
         ? fresh
           ? `<form method="post" class="stack">
@@ -669,7 +669,7 @@ export function agreementStep(
           !ready
             ? '<p class="lede">Link your organization and give the company’s details first: the agreement is written with them.</p>'
             : o.signed_at === null
-              ? '<p class="lede">Read it through, with the fees in Annex 2. Accepting here is a binding electronic acceptance; 2earl keeps the exact text, your name, title, time and IP address. If the company also wants a wet-signed copy, download the text, sign it and upload it as a document.</p>'
+              ? '<p class="lede">Read it through, with the fees in Annex 2. Accepting here is a binding electronic acceptance; Emanet keeps the exact text, your name, title, time and IP address. If the company also wants a wet-signed copy, download the text, sign it and upload it as a document.</p>'
               : ''
         }
       </header>
@@ -689,18 +689,18 @@ export function agreementStep(
 
 export const ERROR_TEXT: Record<string, string> = {
   not_found:
-    'This invitation link doesn’t work. It may have been replaced by a newer one; use the link in the latest email from 2earl.',
-  expired: 'This invitation has expired. Ask 2earl for a new link at iletisim@emanet.dev.',
+    'This invitation link doesn’t work. It may have been replaced by a newer one; use the link in the latest email from Emanet.',
+  expired: 'This invitation has expired. Ask Emanet for a new link at iletisim@emanet.dev.',
   claimed_by_another: 'Another account has already started this invitation.',
   not_editable: 'This step can’t be changed any more.',
   invalid_org: 'Choose an organization.',
   org_in_use: 'That organization is already used by another company’s application.',
   partner_exists: 'That organization already uses Emanet.',
-  account_deleted: 'This 2earl account was deleted. Sign in with another account.',
+  account_deleted: 'This account was deleted. Sign in with another account.',
   org_locked: 'This application already has its organization. It can’t be changed.',
   invalid_details: 'A field isn’t valid. Check it and try again.',
   invalid_name: 'Enter a name for the organization.',
-  full: 'Your account is in as many organizations as it can be. Leave one at login.2earl.com.',
+  full: 'Your account is in as many organizations as it can be. Leave one in your account settings.',
   wrong_address: 'Your account doesn’t use the address the invitation went to.',
   not_staff: 'This invitation can’t create an organization. Write to iletisim@emanet.dev.',
   no_account: 'Your account isn’t active.',
@@ -710,7 +710,7 @@ export const ERROR_TEXT: Record<string, string> = {
     'The agreement changed since you opened it (for example, the details were edited). Read it again and accept.',
   not_authorised: 'Confirm that you may bind the company.',
   invalid_signer: 'Enter your full name and title.',
-  provider_incomplete: '2earl is completing its own details in the agreement. Try again shortly.',
+  provider_incomplete: 'Emanet is completing its own details in the agreement. Try again shortly.',
   too_many_documents: 'That’s as many documents as an application can have.',
   file_type: 'Upload a PDF, JPEG or PNG.',
   file_size: 'The file is larger than 10 MB.',

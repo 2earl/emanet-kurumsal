@@ -620,7 +620,7 @@ curl -X POST "${base}/cases/confirm" \\
     <div class="facts-grid">
       <div><span>${T('Base URL', 'Temel adres')}</span><div class="copy-inline"><code>${esc(base)}</code><button type="button" class="secondary copy-btn" data-copy="${esc(base)}">${T('Copy', 'Kopyala')}</button></div></div>
       <div><span>${T('Format', 'Biçim')}</span><strong>JSON · UTF-8 · HTTPS</strong></div>
-      <div><span>${T('Authentication', 'Kimlik doğrulama')}</span><strong>${T('OAuth 2.0 token from login.2earl.com', 'login.2earl.com’dan OAuth 2.0 belirteci')}</strong></div>
+      <div><span>${T('Authentication', 'Kimlik doğrulama')}</span><strong>${T('OAuth 2.0 access token', 'OAuth 2.0 erişim belirteci')}</strong></div>
       <div><span>${T('Rate limit', 'İstek sınırı')}</span><strong>${T('300 requests a minute per key', 'Anahtar başına dakikada 300 istek')}</strong></div>
     </div>
     <p>${T('There are three ways to work with Emanet, and they can be mixed: the pages of Emanet Kurumsal, CSV upload, and this API. The API does what the pages do for cases: add, update, confirm, withdraw, and read. Everything you send is visible on the pages and the other way round.', 'Emanet ile çalışmanın üç yolu vardır ve birlikte kullanılabilir: Emanet Kurumsal sayfaları, CSV yükleme ve bu API. API, dosyalar için sayfaların yaptığını yapar: ekleme, güncelleme, onaylama, geri çekme ve okuma. Gönderdiğiniz her şey sayfalarda görünür; sayfalarda yaptığınız her şey API’de görünür.')}</p>
@@ -630,7 +630,7 @@ curl -X POST "${base}/cases/confirm" \\
   <section id="quickstart">
     <h2>${T('Quick start', 'Hızlı başlangıç')}</h2>
     <ol>
-      <li>${T('In Emanet Kurumsal, an owner or admin opens <strong>Integrations → API keys</strong> and creates a key with the permissions the integration needs, choosing how your system proves who it is (a public key is best). Then your system gets a 15-minute token from login.2earl.com (<a href="#auth">Authentication</a>).', 'Emanet Kurumsal’da sahip veya yönetici <strong>Entegrasyonlar → API anahtarları</strong> sayfasını açar, entegrasyonun gerektirdiği izinlerle bir anahtar oluşturur ve sisteminizin kendini nasıl kanıtlayacağını seçer (en iyisi açık anahtardır). Ardından sisteminiz login.2earl.com’dan 15 dakikalık bir belirteç alır (<a href="#auth">Kimlik doğrulama</a>).')}</li>
+      <li>${T('In Emanet Kurumsal, an owner or admin opens <strong>Integrations → API keys</strong> and creates a key with the permissions the integration needs, choosing how your system proves who it is (a public key is best). Then your system gets a 15-minute token (<a href="#auth">Authentication</a>).', 'Emanet Kurumsal’da sahip veya yönetici <strong>Entegrasyonlar → API anahtarları</strong> sayfasını açar, entegrasyonun gerektirdiği izinlerle bir anahtar oluşturur ve sisteminizin kendini nasıl kanıtlayacağını seçer (en iyisi açık anahtardır). Ardından sisteminiz 15 dakikalık bir belirteç alır (<a href="#auth">Kimlik doğrulama</a>).')}</li>
       <li>${T('Add a vehicle, then poll <code>/events</code> or register a webhook to hear when it is delivered.', 'Bir araç ekleyin; ardından teslim edildiğini öğrenmek için <code>/events</code> uç noktasını yoklayın ya da bir webhook tanımlayın.')}</li>
       <li>${T('Confirm your open cases before they expire, on a schedule (daily is enough).', 'Açık dosyalarınızı süreleri dolmadan, zamanlanmış olarak onaylayın (günde bir kez yeterlidir).')}</li>
     </ol>
@@ -639,7 +639,7 @@ curl -X POST "${base}/cases/confirm" \\
 
   <section id="auth">
     <h2>${T('Authentication', 'Kimlik doğrulama')}</h2>
-    <p>${T('Your system gets an access token from login.2earl.com (OAuth 2.0 client credentials) and sends it on every request as <code>Authorization: Bearer …</code>. A token lasts 15 minutes; get a new one when it runs out. Ask for it with <code>resource</code> set to this site:', 'Sisteminiz login.2earl.com’dan bir erişim belirteci alır (OAuth 2.0 client credentials) ve her istekte <code>Authorization: Bearer …</code> olarak gönderir. Belirteç 15 dakika geçerlidir; süresi dolunca yenisini alın. İsterken <code>resource</code> değeri bu sitenin adresi olmalıdır:')}</p>
+    <p>${T('Your system gets an access token (OAuth 2.0 client credentials) and sends it on every request as <code>Authorization: Bearer …</code>. A token lasts 15 minutes; get a new one when it runs out. Ask for it with <code>resource</code> set to this site:', 'Sisteminiz bir erişim belirteci alır (OAuth 2.0 client credentials) ve her istekte <code>Authorization: Bearer …</code> olarak gönderir. Belirteç 15 dakika geçerlidir; süresi dolunca yenisini alın. İsterken <code>resource</code> değeri bu sitenin adresi olmalıdır:')}</p>
     ${pre(`POST ${tokenUrl}\nresource=${origin}`)}
     <p>${T('A key belongs to one organization and acts only for it. It proves who it is in one of four ways, chosen on the API keys page; a key can hold several at once, which is how you rotate without a pause.', 'Anahtar tek bir kuruma aittir ve yalnızca onun adına işlem yapar. Kim olduğunu API anahtarları sayfasında seçilen dört yoldan biriyle kanıtlar; bir anahtar aynı anda birden fazlasını taşıyabilir, kesintisiz değiştirme bu şekilde yapılır.')}</p>
     <h3>${T('Public key (recommended)', 'Açık anahtar (önerilen)')}</h3>
