@@ -144,7 +144,7 @@ export function requestForm(
   const v = (k: string) => esc(values[k] ?? '');
   const form = card({
     body: `${errorText ? `<p class="error" role="alert">${esc(errorText)}</p>` : ''}
-    <form method="post" action="/request" class="stack">
+    <form method="post" action="/request" class="stack" data-validate-form>
       <label>Organization name <input name="company" required minlength="2" maxlength="200" autocomplete="organization" value="${v('company')}"></label>
       <label>What kind of organization? <select name="kind" required><option value="">Choose…</option>${kinds}</select></label>
       <label>Your full name <input name="contactName" required minlength="3" maxlength="120" autocomplete="name" value="${v('contactName')}"></label>

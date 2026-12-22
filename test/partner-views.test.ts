@@ -265,4 +265,74 @@ describe('the overview', () => {
     expect(keys).toContain('href="/o/org-1/webhooks"');
     expect(keys).not.toContain('>Webhooks</a>\n        ');
   });
+
+  it('serves CSP-safe HTML without inline styles and includes copy, print, and format guide UX', async () => {
+    const owner = await signIn('owner-1!aal2');
+    const id = await savedCase(owner);
+    await coreHooks().testDeliver('org-1', id);
+
+    // Zero inline style="..." across core pages (strict style-src 'self' CSP).
+    for (const path of [
+      '/o/org-1',
+      '/o/org-1/cases',
+      `/o/org-1/cases/${id}`,
+      '/o/org-1/cases/new',
+      '/o/org-1/upload',
+      '/o/org-1/invoices',
+      '/o/org-1/invoices/inv-1',
+      '/o/org-1/reports',
+      '/o/org-1/keys',
+      '/o/org-1/webhooks',
+      '/docs/api',
+    ]) {
+      const html = await (await request(path, { headers: { Cookie: owner } })).text();
+      expect(html, `inline style found on ${path}`).not.toMatch(/\sstyle="/);
+    }
+
+    // Support thread preserves multi-line messages via CSS class, not inline style.
+    const sent = await post('/o/org-1/support/new', owner, {
+      subject: 'CSP check',
+      category: 'other',
+      message: 'Line 1\nLine 2',
+    });
+    const threadPath = (sent.headers.get('Location') ?? '').split('?')[0] ?? '';
+    const threadHtml = await (await request(threadPath, { headers: { Cookie: owner } })).text();
+    expect(threadHtml).toContain('class="msg-body"');
+    expect(threadHtml).not.toMatch(/\sstyle="/);
+
+    // Case detail has one-click copy buttons, SHA-256 copy, and Print button.
+    const detail = await (
+      await request(`/o/org-1/cases/${id}`, { headers: { Cookie: owner } })
+    ).text();
+    expect(detail).toMatch(/data-copy="K-[0-9a-f]+"/);
+    expect(detail).toContain('data-copy="VF1RJA00061234567"');
+    expect(detail).toContain(
+      'data-copy="abababababababababababababababababababababababababababababababab"',
+    );
+    expect(detail).toContain('data-print');
+    expect(detail).toContain('class="tl-created"');
+
+    // Upload page has CSV format guide.
+    const upload = await (await request('/o/org-1/upload', { headers: { Cookie: owner } })).text();
+    expect(upload).toContain('CSV format guide');
+
+    // Invoice detail has copy button for invoice number and Print button.
+    const inv = await (
+      await request('/o/org-1/invoices/inv-1', { headers: { Cookie: owner } })
+    ).text();
+    expect(inv).toContain('data-copy="EMN2026000000001"');
+    expect(inv).toContain('data-print');
+
+    // Webhooks page shows delivery health stats, status pills, and URL copy button.
+    await post('/o/org-1/webhooks', owner, {
+      url: 'https://bank.example/events',
+      events: 'case.delivered',
+    });
+    const hooksHtml = await (
+      await request('/o/org-1/webhooks', { headers: { Cookie: owner } })
+    ).text();
+    expect(hooksHtml).toContain('Active webhooks');
+    expect(hooksHtml).toContain('data-copy="https://bank.example/events"');
+    expect(hooksHtml).toContain('<span class="status active">On</span>');
+  });
 });
