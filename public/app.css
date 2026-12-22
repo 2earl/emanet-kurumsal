@@ -6155,3 +6155,158 @@ fieldset.form-fieldset {
     width: 100%;
   }
 }
+
+/* ==================================================================================================
+ * Comprehensive UI/UX Overhaul: CSP-safe stats columns, inline copy, timeline tones, forms & print
+ * ================================================================================================ */
+
+.stats[data-stats='1'] {
+  --stats: 1;
+}
+
+.stats[data-stats='2'] {
+  --stats: 2;
+}
+
+.stats[data-stats='3'] {
+  --stats: 3;
+}
+
+.stats[data-stats='4'] {
+  --stats: 4;
+}
+
+.stats[data-stats='5'] {
+  --stats: 5;
+}
+
+.msg-body {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 0.35rem 0 0;
+}
+
+.support-close {
+  margin-top: 1rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--rule);
+}
+
+.copy-inline {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  max-width: 100%;
+}
+
+.copy-inline .copy-btn {
+  min-height: 1.65rem;
+  height: auto;
+  padding: 0.15rem 0.5rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  border-radius: 7px;
+}
+
+.status.standing {
+  color: var(--link);
+  background: color-mix(in srgb, var(--link) 11%, transparent);
+}
+
+.case-form {
+  max-width: 56rem;
+  gap: 1.25rem;
+}
+
+.case-form .standing-ack {
+  opacity: 0.72;
+  transition:
+    opacity 0.16s ease,
+    border-color 0.16s ease,
+    background-color 0.16s ease;
+}
+
+.standing-section:has(input[name='standing'][value='1']:checked) .standing-ack {
+  opacity: 1;
+  border-color: color-mix(in srgb, var(--wait) 48%, var(--rule));
+  background: color-mix(in srgb, var(--wait-tint) 55%, var(--surface));
+}
+
+.case-form .check-card input[type='radio'] {
+  flex: none;
+  width: 1.15rem;
+  height: 1.15rem;
+  margin: 0.15rem 0 0;
+}
+
+/* Timeline event semantic accents */
+ol.timeline li {
+  position: relative;
+  padding-left: 0.25rem;
+}
+
+ol.timeline li::before {
+  content: '';
+  position: absolute;
+  left: -1.35rem;
+  top: 0.65rem;
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 999px;
+  background: var(--muted);
+  border: 2px solid var(--surface);
+}
+
+ol.timeline li.tl-delivered::before,
+ol.timeline li.tl-identity_accepted::before {
+  background: var(--good);
+}
+
+ol.timeline li.tl-withdrawn::before,
+ol.timeline li.tl-expired::before,
+ol.timeline li.tl-identity_rejected::before {
+  background: var(--alert);
+}
+
+ol.timeline li.tl-created::before,
+ol.timeline li.tl-updated::before {
+  background: var(--link);
+}
+
+.contract-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  flex-wrap: wrap;
+}
+
+.contract-meta .hint {
+  margin: 0;
+  flex: 1 1 20rem;
+}
+
+.contract-meta .actions {
+  margin: 0;
+}
+
+.docs .toc a.is-active {
+  color: var(--action);
+  font-weight: 600;
+  background: color-mix(in srgb, var(--brand-tint) 65%, transparent);
+  border-radius: 6px;
+}
+
+@media print {
+  .noprint,
+  .copy-btn,
+  .code-copy,
+  .search-kbd,
+  .ui-toast,
+  .theme-btn,
+  .ask-banner,
+  .preview-note {
+    display: none !important;
+  }
+}

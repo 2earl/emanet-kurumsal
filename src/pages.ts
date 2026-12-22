@@ -28,6 +28,10 @@ export const L = (en: string, tr: string) => (currentLocale() === 'tr' ? tr : en
 
 export const data = (value: string) => `<span translate="no">${esc(value)}</span>`;
 
+/** One-click copy button (handled by public/app.js; hidden when printing). */
+export const copyBtn = (value: string) =>
+  `<button type="button" class="secondary copy-btn noprint" data-copy="${esc(value)}">Copy</button>`;
+
 const MARK =
   '<svg viewBox="0 0 100 100" aria-hidden="true" focusable="false">' +
   '<path fill="#F15A24" d="M0 0 50 50V100L0 50Z"/>' +
@@ -43,6 +47,8 @@ export interface Nav {
   org?: { id: string; name: string; role: OrgRole };
   /** Support messages 2earl answered; announced on every page except the support pages. */
   answers?: number;
+  /** Current case search query, kept in sync with the topbar search field. */
+  search?: string;
   current?:
     'dashboard' | 'cases' | 'new' | 'upload' | 'invoices' | 'reports' | 'integrations' | 'support';
 }
@@ -192,7 +198,7 @@ export function layout(title: string, nav: Nav, body: string): string {
   const topbar = org
     ? `<div class="topbar"><p class="where">${nav.current ? `<strong>${SECTION_NAME[nav.current]}</strong>` : ''}</p>
         <div class="tools">
-          <form class="search" method="get" action="/o/${esc(org.id)}/cases" role="search"><label><span class="visually-hidden">Find a case</span>${icon('search')}<input name="q" type="search" maxlength="60" placeholder="Plate, chassis number or reference" autocomplete="off" spellcheck="false"></label></form>
+          <form class="search" method="get" action="/o/${esc(org.id)}/cases" role="search"><label><span class="visually-hidden">Find a case</span>${icon('search')}<input name="q" type="search" maxlength="60" value="${esc(nav.search ?? '')}" placeholder="Plate, chassis number or reference" autocomplete="off" spellcheck="false"></label></form>
           ${writer && nav.current !== 'new' ? `<a class="button" href="/o/${esc(org.id)}/cases/new">${icon('plus')}<span>Add a vehicle</span></a>` : ''}
         </div></div>`
     : '';
@@ -338,11 +344,19 @@ export function home(): string {
 export function orgPicker(choices: { orgId: string; name: string; role: OrgRole }[]): string {
   const body =
     choices.length === 0
-      ? `<h1>No organization yet</h1>
-         <p class="lede">Your account isn’t part of an organization that uses Emanet. Ask your organization’s administrator for an invitation, or write to iletisim@emanet.dev.</p>`
-      : `<h1>Choose an organization</h1>
-         <ul class="plain">${choices
-           .map((o) => `<li><a href="/o/${esc(o.orgId)}">${data(o.name)}</a></li>`)
+      ? pageHead({
+          title: 'No organization yet',
+          lede: 'Your account isn’t part of an organization that uses Emanet. Ask your organization’s administrator for an invitation, or write to iletisim@emanet.dev.',
+        })
+      : `${pageHead({
+          title: 'Choose an organization',
+          lede: 'Pick the organization you want to work in.',
+        })}
+         <ul class="rows destinations">${choices
+           .map(
+             (o) =>
+               `<li><a class="row-link" href="/o/${esc(o.orgId)}"><span class="row-icon">${icon('partners')}</span><span class="row-text"><strong>${data(o.name)}</strong><span>${ROLE_NAME[o.role]}</span></span><span class="row-end">${icon('arrow')}</span></a></li>`,
+           )
            .join('')}</ul>`;
   return layout('Organizations', { signedIn: true }, body);
 }
@@ -433,7 +447,11 @@ export function dashboard(
      ${tiles}
      ${
        total === 0
-         ? `<div class="panel empty">${scene('plate')}<h2>No vehicles yet</h2><p>Add your first vehicle with the form, upload a CSV file, or connect your systems with the <a href="/docs/api">API</a>.</p></div>`
+         ? `<div class="panel empty">${scene('plate')}<h2>No vehicles yet</h2><p>Add your first vehicle with the form, upload a CSV file, or connect your systems with the <a href="/docs/api">API</a>.</p>${
+             canWrite
+               ? `<div class="actions"><a class="button" href="/o/${org.id}/cases/new">${icon('plus')}<span>Add a vehicle</span></a><a class="button secondary" href="/o/${org.id}/upload">${icon('upload')}<span>Upload CSV</span></a></div>`
+               : ''
+           }</div>`
          : `${start ? `<div class="cols-2">${soon}${start}</div>` : soon}
            ${card({
              title: 'Recently changed',
@@ -463,9 +481,10 @@ function caseTable(
   empty = 'No cases here yet.',
   /** A box on each open case, to confirm several at once. */
   selectable = false,
+  emptyAction = '',
 ): string {
   if (cases.length === 0) {
-    return `<div class="panel empty">${scene('inbox')}<p>${empty}</p></div>`;
+    return `<div class="panel empty">${scene('inbox')}<p>${empty}</p>${emptyAction ? `<div class="actions">${emptyAction}</div>` : ''}</div>`;
   }
   const open = (c: CaseView) => c.status === 'active' || c.status === 'pending_identity';
   return `<table class="cases${selectable ? ' selectable' : ''}">
@@ -587,6 +606,12 @@ export function caseList(
       : filter
         ? 'No cases with this status.'
         : 'No cases here yet.';
+  const emptyAction =
+    search || filter
+      ? `<a class="button secondary" href="/o/${org.id}/cases">Show all cases</a>`
+      : canWrite
+        ? `<a class="button" href="/o/${org.id}/cases/new">${icon('plus')}<span>Add a vehicle</span></a>`
+        : '';
   const selectable =
     canWrite && cases.some((x) => x.status === 'active' || x.status === 'pending_identity');
   return layout(
@@ -605,16 +630,16 @@ export function caseList(
         : {}),
     })}
      <section class="card flush">
-       <div class="card-head"><div class="card-tools">${searchForm}</div></div>
+       <div class="card-head"><h2>${cases.length ? `<span class="count" translate="no">${String(cases.length)}</span>` : ''}</h2><div class="card-tools">${searchForm}</div></div>
        ${filters}
        ${
          selectable
            ? `<form method="post" action="/o/${org.id}/cases/confirm">
                <input type="hidden" name="back" value="/o/${org.id}/cases${keep('') ? `?${keep('')}` : ''}">
-               <div class="card-body"><div class="table-wrap">${caseTable(org.id, cases, now, empty, true)}</div></div>
+               <div class="card-body"><div class="table-wrap">${caseTable(org.id, cases, now, empty, true, emptyAction)}</div></div>
                <div class="card-foot"><span>Confirm the cases whose seizure order still stands: they stay searchable for another period.</span><span class="foot-actions"><button type="submit">Confirm the chosen cases</button>${more}</span></div>
              </form>`
-           : `<div class="card-body"><div class="table-wrap">${caseTable(org.id, cases, now, empty)}</div></div>
+           : `<div class="card-body"><div class="table-wrap">${caseTable(org.id, cases, now, empty, false, emptyAction)}</div></div>
               ${more ? `<div class="card-foot"><span></span>${more}</div>` : ''}`
        }
      </section>`,
@@ -674,11 +699,11 @@ export function caseDetail(
   const vehicle = card({
     title: 'Vehicle and enforcement file',
     body: `<dl class="facts">
-       <dt>Your reference</dt><dd>${data(c.external_ref)}</dd>
-       <dt>Chassis number (VIN)</dt><dd>${c.vehicle.vin ? data(c.vehicle.vin) : '—'}</dd>
+       <dt>Your reference</dt><dd class="copy-inline">${data(c.external_ref)}${copyBtn(c.external_ref)}</dd>
+       <dt>Chassis number (VIN)</dt><dd>${c.vehicle.vin ? `<span class="copy-inline"><code translate="no">${esc(c.vehicle.vin)}</code>${copyBtn(c.vehicle.vin)}</span>` : '—'}</dd>
        <dt>Year and colour</dt><dd>${data([c.vehicle.year ? String(c.vehicle.year) : '', c.vehicle.colour ?? ''].filter(Boolean).join(', ') || '—')}</dd>
        <dt>Enforcement office</dt><dd>${data(c.icra_office)}</dd>
-       <dt>File number</dt><dd>${data(c.icra_file_no)}</dd>
+       <dt>File number</dt><dd class="copy-inline">${data(c.icra_file_no)}${copyBtn(c.icra_file_no)}</dd>
        <dt>Seizure order date</dt><dd>${data(c.serh_date)}</dd>
        <dt>Legal basis</dt><dd>${c.legal_basis === 'rehin' ? 'Pledge (rehin)' : 'Attachment (haciz)'}</dd>
        ${attrs.map(([k, v]) => `<dt>${data(labels[k] ?? k)}</dt><dd>${data(typeof v === 'boolean' ? (v ? '✓' : '✗') : String(v))}</dd>`).join('')}
@@ -718,6 +743,7 @@ export function caseDetail(
        title: data(`${c.vehicle.make} ${c.vehicle.model}`),
        badge: status(c.status),
        meta: `${plate(c.vehicle.plate)} · <span translate="no">${esc(c.external_ref)}</span>`,
+       actions: `<button type="button" class="secondary noprint" data-print>${icon('file')}<span>Print</span></button>`,
      })}
      ${split(`${vehicle}${more.main}${where}`, state, true)}`,
   );
@@ -812,44 +838,61 @@ export function caseForm(
   return layout(
     'Add a vehicle',
     { ...nav, current: 'new' },
-    `<h1>Add a vehicle</h1>
-     <p class="lede">Only vehicles with an active seizure order (yakalama şerhi) on your enforcement file. Sending the same reference again updates the case.</p>
-     ${error ? `<p class="error">${esc(error)}</p>` : ''}
-     <form method="post" class="stack">
-       <fieldset><legend>Vehicle</legend><div class="grid2">
-         ${input('plate', 'Plate', 'required maxlength="12" autocomplete="off"', 'e.g. 34 ABC 123')}
-         ${input('vin', 'Chassis number (VIN)', 'maxlength="20" autocomplete="off"', '17 characters; without it, staff check the vehicle first')}
-         ${input('make', 'Make', 'required maxlength="60"')}
-         ${input('model', 'Model', 'required maxlength="60"')}
-         ${input('year', 'Year', 'inputmode="numeric" maxlength="4"', 'optional')}
-         ${input('colour', 'Colour', 'maxlength="40"', 'optional')}
-         ${customVehicle}
-       </div></fieldset>
-       <fieldset><legend>Enforcement file</legend><div class="grid2">
-         ${input('external_ref', 'Your reference', 'required maxlength="100"', 'unique in your organization')}
-         ${input('icra_office', 'Enforcement office', 'required maxlength="120"', 'e.g. İstanbul 5. İcra Dairesi')}
-         ${input('icra_file_no', 'File number', 'required maxlength="40"', 'format: 2026/12345')}
-         ${input('serh_date', 'Seizure order date', 'type="date" required')}
-         <label>Legal basis<select name="legal_basis" required>
-           <option value="rehin"${values.legal_basis === 'haciz' ? '' : ' selected'}>Pledge (rehin)</option>
-           <option value="haciz"${values.legal_basis === 'haciz' ? ' selected' : ''}>Attachment (haciz)</option>
-         </select></label>
-         ${customCase}
-       </div></fieldset>
-       <fieldset><legend>How long agents look</legend>
-         <label class="check"><input type="radio" name="standing" value="0"${values.standing === '1' ? '' : ' checked'}> Until I stop confirming it: it expires unless confirmed every few days</label>
-         <label class="check"><input type="radio" name="standing" value="1"${values.standing === '1' ? ' checked' : ''}> No expiry: agents look until I withdraw it</label>
-         <label class="check"><input type="checkbox" name="standing_ack" value="1"${values.standing_ack === '1' ? ' checked' : ''}> For a case without expiry: I will withdraw it within 24 hours when the debt is settled or the order lifted, and my organization answers for a wrongful seizure.</label>
-       </fieldset>
-       <fieldset><legend>Where to look</legend>
-         <p class="hint">Agents see the street address only while they hold the vehicle, and never your customer’s name.</p>
-         <div class="grid2">
-         <label>Kind<select name="place_kind">${PLACE_KINDS.map((k) => `<option value="${k}"${values.place_kind === k ? ' selected' : ''}>${PLACE_LABEL[k]}</option>`).join('')}</select></label>
-         ${input('address', 'Address', 'maxlength="300"')}
-         ${placeInputs(provinces, values.city ?? '', values.district ?? '')}
-         ${customPlace}
-       </div></fieldset>
-       <div><button type="submit">Add vehicle</button></div>
+    `${pageHead({
+      above: crumbs([`<a href="/o/${org.id}/cases">Cases</a>`, 'Add a vehicle']),
+      title: 'Add a vehicle',
+      lede: 'Only vehicles with an active seizure order (yakalama şerhi) on your enforcement file. Sending the same reference again updates the case.',
+    })}
+     ${error ? `<div class="error form-alert" role="alert">${icon('alert')}<span>${esc(error)}</span></div>` : ''}
+     <form method="post" class="stack case-form" data-validate-form>
+       <section class="card form-section">
+         <div class="card-head"><div class="form-section-head"><span class="form-section-icon">${icon('car')}</span><div><h2>Vehicle</h2><p>Plate, chassis number and registration details.</p></div></div></div>
+         <fieldset class="card-body form-fieldset"><legend class="visually-hidden">Vehicle</legend><div class="grid2">
+           ${input('plate', 'Plate', 'required maxlength="12" autocomplete="off"', 'e.g. 34 ABC 123')}
+           ${input('vin', 'Chassis number (VIN)', 'maxlength="20" autocomplete="off"', '17 characters; without it, staff check the vehicle first')}
+           ${input('make', 'Make', 'required maxlength="60"')}
+           ${input('model', 'Model', 'required maxlength="60"')}
+           ${input('year', 'Year', 'inputmode="numeric" maxlength="4"', 'optional')}
+           ${input('colour', 'Colour', 'maxlength="40"', 'optional')}
+           ${customVehicle}
+         </div></fieldset>
+       </section>
+       <section class="card form-section">
+         <div class="card-head"><div class="form-section-head"><span class="form-section-icon">${icon('scale')}</span><div><h2>Enforcement file</h2><p>Your reference and the active seizure order.</p></div></div></div>
+         <fieldset class="card-body form-fieldset"><legend class="visually-hidden">Enforcement file</legend><div class="grid2">
+           ${input('external_ref', 'Your reference', 'required maxlength="100"', 'unique in your organization')}
+           ${input('icra_office', 'Enforcement office', 'required maxlength="120"', 'e.g. İstanbul 5. İcra Dairesi')}
+           ${input('icra_file_no', 'File number', 'required maxlength="40"', 'format: 2026/12345')}
+           ${input('serh_date', 'Seizure order date', 'type="date" required')}
+           <label>Legal basis<select name="legal_basis" required>
+             <option value="rehin"${values.legal_basis === 'haciz' ? '' : ' selected'}>Pledge (rehin)</option>
+             <option value="haciz"${values.legal_basis === 'haciz' ? ' selected' : ''}>Attachment (haciz)</option>
+           </select></label>
+           ${customCase}
+         </div></fieldset>
+       </section>
+       <section class="card form-section standing-section">
+         <div class="card-head"><div class="form-section-head"><span class="form-section-icon">${icon('clock')}</span><div><h2>How long agents look</h2><p>Choose periodic confirmation or continuous search until withdrawn.</p></div></div></div>
+         <fieldset class="card-body form-fieldset stack"><legend class="visually-hidden">How long agents look</legend>
+           <label class="check-card"><input type="radio" name="standing" value="0"${values.standing === '1' ? '' : ' checked'}><span class="check-card-copy"><strong>Until I stop confirming it</strong><span>It expires unless confirmed every few days.</span></span></label>
+           <label class="check-card"><input type="radio" name="standing" value="1"${values.standing === '1' ? ' checked' : ''}><span class="check-card-copy"><strong>No expiry</strong><span>Agents look until I withdraw it.</span></span></label>
+           <label class="check-card standing-ack"><input type="checkbox" name="standing_ack" value="1"${values.standing_ack === '1' ? ' checked' : ''}><span class="check-card-copy"><strong>24-hour withdrawal promise</strong><span>For a case without expiry: I will withdraw it within 24 hours when the debt is settled or the order lifted, and my organization answers for a wrongful seizure.</span></span></label>
+         </fieldset>
+       </section>
+       <section class="card form-section">
+         <div class="card-head"><div class="form-section-head"><span class="form-section-icon">${icon('pin')}</span><div><h2>Where to look</h2><p>Agents see the street address only while they hold the vehicle, and never your customer’s name.</p></div></div></div>
+         <fieldset class="card-body form-fieldset"><legend class="visually-hidden">Where to look</legend>
+           <div class="grid2">
+           <label>Kind<select name="place_kind">${PLACE_KINDS.map((k) => `<option value="${k}"${values.place_kind === k ? ' selected' : ''}>${PLACE_LABEL[k]}</option>`).join('')}</select></label>
+           ${input('address', 'Address', 'maxlength="300"')}
+           ${placeInputs(provinces, values.city ?? '', values.district ?? '')}
+           ${customPlace}
+         </div></fieldset>
+       </section>
+       <div class="form-actions-bar">
+         <a class="button secondary" href="/o/${org.id}/cases">Cancel</a>
+         <button type="submit">${icon('plus')}<span>Add vehicle</span></button>
+       </div>
      </form>`,
   );
 }
@@ -862,31 +905,52 @@ export function upload(
 ): string {
   const org = nav.org;
   if (!org) throw new Error('upload needs an organization');
-  let body = `<h1>Upload CSV</h1>
-    <p class="lede">One row per place; rows with the same reference are one case. Column names in English or Turkish, separated by semicolons or commas, saved as UTF-8. Dates as 2026-10-01 or 01.10.2026.</p>
-    <p><a class="button secondary" href="/o/${org.id}/upload/template.csv">Download the template</a></p>`;
-  if (error) body += `<p class="error">${esc(error)}</p>`;
+  const head = pageHead({
+    above: crumbs([`<a href="/o/${org.id}/cases">Cases</a>`, 'Upload CSV']),
+    title: 'Upload CSV',
+    lede: 'One row per place; rows with the same reference are one case. Column names in English or Turkish, separated by semicolons or commas, saved as UTF-8. Dates as 2026-10-01 or 01.10.2026.',
+    actions: `<a class="button secondary" href="/o/${org.id}/upload/template.csv">${icon('download')}<span>Download the template</span></a>`,
+  });
+  let statusBlock = '';
+  if (error) statusBlock += `<p class="error" role="alert">${esc(error)}</p>`;
   if (imported) {
-    body += `<p class="notice">Imported <span translate="no">${String(imported.ok)}</span> cases.</p>`;
+    statusBlock += `<p class="notice" role="status">Imported <span translate="no">${String(imported.ok)}</span> cases.</p>`;
     if (imported.failed.length) {
-      body += `<h2>Not imported</h2><table><thead><tr><th>Reference</th><th>Problem</th></tr></thead><tbody>${imported.failed
-        .map((f) => `<tr><td>${data(f.ref)}</td><td translate="no">${esc(f.error)}</td></tr>`)
-        .join('')}</tbody></table>`;
+      statusBlock += card({
+        title: 'Not imported',
+        count: String(imported.failed.length),
+        flush: true,
+        body: `<div class="table-wrap"><table><thead><tr><th>Reference</th><th>Problem</th></tr></thead><tbody>${imported.failed
+          .map((f) => `<tr><td>${data(f.ref)}</td><td translate="no">${esc(f.error)}</td></tr>`)
+          .join('')}</tbody></table></div>`,
+      });
     }
   }
   if (result) {
     if (result.errors.length) {
-      body += `<h2>Problems in the file</h2><p>Fix these and upload again. Nothing was imported.</p>
-        <table><thead><tr><th>Row</th><th>Problem</th></tr></thead><tbody>${result.errors
+      statusBlock += card({
+        title: 'Problems in the file',
+        count: String(result.errors.length),
+        flush: true,
+        body: `<div class="table-wrap"><table><thead><tr><th>Row</th><th>Problem</th></tr></thead><tbody>${result.errors
           .map((e) => `<tr><td translate="no">${String(e.row)}</td><td>${esc(e.message)}</td></tr>`)
-          .join('')}</tbody></table>`;
+          .join('')}</tbody></table></div>`,
+        foot: '<span>Fix these and upload again. Nothing was imported.</span>',
+      });
     } else {
-      body += `<div class="panel"><p>The file is ready: <strong translate="no">${String(result.count)}</strong> cases.</p>
-        <form method="post" action="/o/${org.id}/upload/${esc(result.uploadId)}"><button type="submit">Import</button></form></div>`;
+      statusBlock += card({
+        title: 'Ready to import',
+        body: `<p>The file is ready: <strong translate="no">${String(result.count)}</strong> cases.</p>
+          <div class="actions">
+            <form method="post" action="/o/${org.id}/upload/${esc(result.uploadId)}"><button type="submit">${icon('check')}<span>Import</span></button></form>
+            <a class="button secondary" href="/o/${org.id}/upload">Cancel</a>
+          </div>`,
+      });
     }
   }
-  body += `<h2>Check a file</h2>
-    <form method="post" enctype="multipart/form-data" class="stack">
+  const uploadCard = card({
+    title: 'Check a file',
+    body: `<form method="post" enctype="multipart/form-data" class="stack">
       ${picker({
         kind: 'file',
         id: 'pick-csv',
@@ -898,8 +962,28 @@ export function upload(
         hint: 'At most 2 MB and 2,000 rows. Nothing is imported until you have checked it.',
       })}
       <div><button type="submit" data-picker-submit>Check file</button></div>
-    </form>`;
-  return layout('Upload CSV', { ...nav, current: 'upload' }, body);
+    </form>`,
+  });
+  const guide = card({
+    title: 'CSV format guide',
+    body: `${facts([
+      [
+        'Required columns',
+        '<code translate="no">external_ref</code>, <code translate="no">plate</code>, <code translate="no">make</code>, <code translate="no">model</code>, <code translate="no">icra_office</code>, <code translate="no">icra_file_no</code>, <code translate="no">serh_date</code>, <code translate="no">legal_basis</code>',
+      ],
+      [
+        'Optional columns',
+        '<code translate="no">vin</code>, <code translate="no">year</code>, <code translate="no">colour</code>, <code translate="no">place_kind</code>, <code translate="no">address</code>, <code translate="no">district</code>, <code translate="no">city</code>, <code translate="no">standing</code>',
+      ],
+      ['Delimiters', 'Semicolon (;), comma (,) or tab'],
+      ['Limits', '2 MB · 2,000 rows · 500 cases per file'],
+    ])}<p class="hint">Turkish column names (<code translate="no">referans</code>, <code translate="no">plaka</code>, <code translate="no">marka</code>, <code translate="no">icra_dairesi</code>, <code translate="no">dosya_no</code>, <code translate="no">şerh_tarihi</code>, <code translate="no">dayanak</code>) work too.</p>`,
+  });
+  return layout(
+    'Upload CSV',
+    { ...nav, current: 'upload' },
+    `${head}${statusBlock}${split(uploadCard, guide)}`,
+  );
 }
 
 /** What a keys page shows after a change: a client ID and a secret to copy, or why it failed. */
@@ -1029,7 +1113,10 @@ export function keysPage(
       title: data(k.name),
       tools: `<span class="status ${k.status === 'active' ? 'active' : 'withdrawn'}">${k.status === 'active' ? 'On' : 'Off'}</span>${actions}`,
       body: `${facts([
-        ['Client ID', `<code translate="no">${esc(k.clientId)}</code>`],
+        [
+          'Client ID',
+          `<span class="copy-inline"><code translate="no">${esc(k.clientId)}</code>${copyBtn(k.clientId)}</span>`,
+        ],
         [
           'Permissions',
           k.scopes
@@ -1055,7 +1142,7 @@ export function keysPage(
       ? `<p class="error" role="alert">${reason(view.refusal ?? 'login_unavailable')}</p>`
       : keys.length
         ? keys.map(keyCard).join('')
-        : '<p class="panel">No API keys yet.</p>';
+        : `<div class="panel empty">${scene('shield')}<p>No API keys yet.</p></div>`;
 
   const form = fresh
     ? `<form method="post" action="${base}" class="stack cred-form">
@@ -1090,14 +1177,19 @@ curl ${view.resource}/api/v1/cases -H "Authorization: Bearer $ACCESS_TOKEN"`;
   return layout(
     'API keys',
     { ...nav, current: 'integrations' },
-    `${integrationTabs(org.id, 'keys')}<h1>API keys</h1>
-     <p class="lede">Your systems call the Emanet API with a token from login.2earl.com that lasts 15 minutes. A key says which system may get one, and how it proves it: a public key, a key set address, your pipeline’s or cloud’s own identity, or a secret.</p>
+    `${integrationTabs(org.id, 'keys')}${pageHead({
+      title: 'API keys',
+      lede: 'Your systems call the Emanet API with a token from login.2earl.com that lasts 15 minutes. A key says which system may get one, and how it proves it: a public key, a key set address, your pipeline’s or cloud’s own identity, or a secret.',
+      actions: `<a class="button secondary" href="/docs/api#auth">${icon('code')}<span>API reference</span></a>`,
+    })}
      ${notice}
      ${list}
-     <h2>New key</h2>${form}
-     <h2>Get a token</h2>
-     <figure class="code"><figcaption>curl</figcaption><pre translate="no">${esc(quick)}</pre></figure>
-     <p class="hint">Every endpoint and how to sign the token: <a href="/docs/api#auth">API reference</a>.</p>`,
+     ${card({ title: 'New key', body: form })}
+     ${card({
+       title: 'Get a token',
+       body: `<figure class="code"><figcaption>curl</figcaption><pre translate="no">${esc(quick)}</pre></figure>
+         <p class="hint">Every endpoint and how to sign the token: <a href="/docs/api#auth">API reference</a>.</p>`,
+     })}`,
   );
 }
 
@@ -1131,32 +1223,85 @@ export function webhooksPage(
         ? `<br><span class="hint">The previous secret also signs until ${moment(h.previous_until)}</span>`
         : ''
     }`;
+  const activeHooks = hooks.filter((h) => !h.disabled_at).length;
+  const deliveredCount = deliveries.filter((d) => d.status === 'delivered').length;
+  const pendingCount = deliveries.filter((d) => d.status === 'pending').length;
+  const failedCount = deliveries.filter((d) => d.status === 'failed').length;
+  const health =
+    hooks.length || deliveries.length
+      ? stats([
+          stat({
+            label: 'Active webhooks',
+            value: String(activeHooks),
+            tone: activeHooks > 0 ? 'good' : 'quiet',
+            icon: icon('plug'),
+          }),
+          stat({
+            label: 'Delivered',
+            value: String(deliveredCount),
+            tone: deliveredCount > 0 ? 'good' : 'quiet',
+            icon: icon('check'),
+          }),
+          stat({
+            label: 'Retrying',
+            value: String(pendingCount),
+            tone: pendingCount > 0 ? 'wait' : 'quiet',
+            icon: icon('clock'),
+          }),
+          stat({
+            label: 'Gave up',
+            value: String(failedCount),
+            tone: failedCount > 0 ? 'alert' : 'quiet',
+            icon: icon('alert'),
+          }),
+        ])
+      : '';
   const rows = hooks.length
-    ? `<table><thead><tr><th>Address</th><th>Events</th><th>Signing secret</th><th>State</th><th></th></tr></thead><tbody>${hooks
-        .map(
-          (h) => `<tr><td>${data(h.url)}</td><td translate="no">${esc(h.events.join(', '))}</td>
+    ? card({
+        title: 'Webhooks',
+        count: String(hooks.length),
+        flush: true,
+        body: `<div class="table-wrap"><table><thead><tr><th>Address</th><th>Events</th><th>Signing secret</th><th>State</th><th></th></tr></thead><tbody>${hooks
+          .map(
+            (
+              h,
+            ) => `<tr><td><span class="copy-inline">${data(h.url)}${copyBtn(h.url)}</span></td><td translate="no">${esc(h.events.join(', '))}</td>
             <td>${secretCell(h)}</td>
-            <td>${h.disabled_at ? WEBHOOK_OFF[h.disabled_reason ?? 'failures'] : 'On'}</td>
+            <td>${
+              h.disabled_at
+                ? `<span class="status failed">${WEBHOOK_OFF[h.disabled_reason ?? 'failures']}</span>`
+                : '<span class="status active">On</span>'
+            }</td>
             <td class="actions">
             <form method="post" action="/o/${org.id}/webhooks/${h.id}/test"><button class="secondary" type="submit">Send a test</button></form>
             ${fresh ? `<form method="post" action="/o/${org.id}/webhooks/${h.id}/secret"><button class="secondary" type="submit">New secret</button></form>` : ''}
             ${h.disabled_at && fresh ? `<form method="post" action="/o/${org.id}/webhooks/${h.id}/enable"><button class="secondary" type="submit">Switch on</button></form>` : ''}
             ${h.failed > 0 && !h.disabled_at ? `<form method="post" action="/o/${org.id}/webhooks/${h.id}/resend"><button class="secondary" type="submit">Send the given-up again <span class="count" translate="no">${String(h.failed)}</span></button></form>` : ''}
-            <form method="post" action="/o/${org.id}/webhooks/${h.id}/delete"><button class="secondary" type="submit">Delete</button></form></td></tr>`,
-        )
-        .join('')}</tbody></table>`
-    : '<p class="panel">No webhooks yet.</p>';
+            <form method="post" action="/o/${org.id}/webhooks/${h.id}/delete"><button class="secondary danger" type="submit">Delete</button></form></td></tr>`,
+          )
+          .join('')}</tbody></table></div>`,
+      })
+    : `<div class="panel empty">${scene('inbox')}<p>No webhooks yet.</p></div>`;
   const log = deliveries.length
-    ? `<table><thead><tr><th>Time</th><th>Event</th><th>Address</th><th>Result</th><th></th></tr></thead><tbody>${deliveries
-        .map(
-          (
-            d,
-          ) => `<tr><td>${day(d.created_at)}</td><td translate="no">${esc(d.event_type)}</td><td>${data(d.url)}</td>
-            <td>${d.status === 'delivered' ? 'Delivered' : d.status === 'failed' ? 'Gave up' : 'Retrying'}${d.last_status !== null ? ` <span translate="no">(HTTP ${String(d.last_status)}, ×${String(d.attempts)})</span>` : ''}</td>
+    ? card({
+        title: 'Recent deliveries',
+        count: String(deliveries.length),
+        flush: true,
+        body: `<div class="table-wrap"><table><thead><tr><th>Time</th><th>Event</th><th>Address</th><th>Result</th><th></th></tr></thead><tbody>${deliveries
+          .map(
+            (
+              d,
+            ) => `<tr><td>${day(d.created_at)}</td><td translate="no">${esc(d.event_type)}</td><td>${data(d.url)}</td>
+            <td><span class="status ${d.status === 'delivered' ? 'delivered' : d.status === 'failed' ? 'failed' : 'pending'}">${d.status === 'delivered' ? 'Delivered' : d.status === 'failed' ? 'Gave up' : 'Retrying'}</span>${d.last_status !== null ? ` <span class="hint" translate="no">(HTTP ${String(d.last_status)}, ×${String(d.attempts)})</span>` : ''}</td>
             <td>${d.status === 'pending' ? '' : `<form method="post" action="/o/${org.id}/webhooks/deliveries/${esc(d.id)}/resend"><button class="secondary" type="submit">Send again</button></form>`}</td></tr>`,
-        )
-        .join('')}</tbody></table>`
-    : '<p class="panel">Nothing sent yet.</p>';
+          )
+          .join('')}</tbody></table></div>`,
+        foot: '<span>The last 50 of the past 30 days. <strong>Send again</strong> repeats one with the same <code translate="no">Emanet-Event-Id</code>, so a receiver that ignores repeats is safe.</span>',
+      })
+    : card({
+        title: 'Recent deliveries',
+        body: '<p class="hint">Nothing sent yet.</p>',
+      });
   const form = fresh
     ? `<form method="post" class="stack">
         <label>Address <input name="url" type="url" required placeholder="https://bank.example/emanet/events"></label>
@@ -1195,14 +1340,16 @@ export function webhooksPage(
   return layout(
     'Webhooks',
     { ...nav, current: 'integrations' },
-    `${integrationTabs(org.id, 'webhooks')}<h1>Webhooks</h1>
-     <p class="lede">We call your address when a vehicle reaches custody, a case expires, 2earl rejects a case it couldn’t identify, or an invoice is issued. Each call is signed with the webhook’s own secret: we make it when you add the webhook and show it to you once. Check the <code translate="no">Emanet-Signature</code> header with it, as the <a href="/docs/api#webhooks">API documentation</a> shows.</p>
-     ${error ? `<p class="error">${esc(error)}</p>` : ''}
+    `${integrationTabs(org.id, 'webhooks')}${pageHead({
+      title: 'Webhooks',
+      lede: 'We call your address when a vehicle reaches custody, a case expires, 2earl rejects a case it couldn’t identify, or an invoice is issued. Each call is signed with the webhook’s own secret: we make it when you add the webhook and show it to you once. Check the <code translate="no">Emanet-Signature</code> header with it, as the <a href="/docs/api#webhooks">API documentation</a> shows.',
+      actions: `<a class="button secondary" href="/docs/api#webhooks">${icon('code')}<span>API reference</span></a>`,
+    })}
+     ${error ? `<p class="error" role="alert">${esc(error)}</p>` : ''}
      ${shown}
+     ${health}
      ${rows}
-     <h2>New webhook</h2>${form}
-     <h2>Recent deliveries</h2>
-     <p class="hint">The last 50 of the past 30 days. <strong>Send again</strong> repeats one with the same <code translate="no">Emanet-Event-Id</code>, so a receiver that ignores repeats is safe.</p>
+     ${card({ title: 'New webhook', body: form })}
      ${log}`,
   );
 }

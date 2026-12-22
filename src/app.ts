@@ -752,7 +752,7 @@ export function createApp(now: () => number) {
       return c.html(pages.problem(nav(c), 'Not found', 'That page doesn’t exist.'), 404);
     return c.html(
       pages.caseList(
-        nav(c),
+        { ...nav(c), search },
         result.value.cases,
         filter,
         result.value.next_cursor,

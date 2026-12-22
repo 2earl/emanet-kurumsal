@@ -12,8 +12,8 @@ import type {
 } from './core';
 import { fileSize } from './attachments';
 import { card, pageHead, stat, stats } from './dash';
-import { icon } from './icons';
-import { crumbs, data, day, esc, layout, lira, moment, plate, type Nav } from './pages';
+import { icon, scene } from './icons';
+import { copyBtn, crumbs, data, day, esc, layout, lira, moment, plate, type Nav } from './pages';
 
 /**
  * A partner's view of what happened (docs/DESIGN.md §5): a case's timeline and custody
@@ -51,16 +51,20 @@ export function caseExtras(
   const timeline = events.length
     ? card({
         title: 'What happened',
+        count: String(events.length),
         body: `<ol class="timeline">${events
-          .map((e) => `<li>${moment(e.at)} <span>${EVENT_LABEL[e.event]}</span></li>`)
+          .map(
+            (e) =>
+              `<li class="tl-${e.event}">${moment(e.at)} <span>${EVENT_LABEL[e.event]}</span></li>`,
+          )
           .join('')}</ol>`,
       })
     : '';
   const docs = documents.length
-    ? `<section class="card flush"><div class="card-head"><h2>Custody documents</h2></div><div class="card-body"><div class="table-wrap"><table><thead><tr><th>Document</th><th>Taken</th><th>SHA-256</th></tr></thead><tbody>${documents
+    ? `<section class="card flush"><div class="card-head"><h2>Custody documents <span class="count" translate="no">${String(documents.length)}</span></h2></div><div class="card-body"><div class="table-wrap"><table><thead><tr><th>Document</th><th>Taken</th><th>SHA-256</th></tr></thead><tbody>${documents
         .map(
           (d) =>
-            `<tr><td><a href="/o/${esc(orgId)}/cases/${esc(caseId)}/documents/${esc(d.id)}">${DOCUMENT_LABEL[d.kind]}</a></td><td>${d.taken_at === null ? '—' : moment(d.taken_at)}</td><td><code translate="no">${esc(d.sha256.slice(0, 16))}…</code></td></tr>`,
+            `<tr><td><a href="/o/${esc(orgId)}/cases/${esc(caseId)}/documents/${esc(d.id)}">${DOCUMENT_LABEL[d.kind]}</a></td><td>${d.taken_at === null ? '—' : moment(d.taken_at)}</td><td><span class="copy-inline"><code translate="no">${esc(d.sha256.slice(0, 16))}…</code>${copyBtn(d.sha256)}</span></td></tr>`,
         )
         .join('')}</tbody></table></div></div>
        <div class="card-foot"><span>Accepted by 2earl when it confirmed the delivery. Each file’s SHA-256 lets you check that it hasn’t changed since.</span></div></section>`
@@ -120,15 +124,16 @@ export function invoiceList(nav: Nav, invoices: PartnerInvoice[]): string {
            ])}
            ${card({
              title: 'All invoices',
+             count: String(invoices.length),
              flush: true,
              body: `<div class="table-wrap"><table><thead><tr><th>Issued</th><th>Number</th><th class="num">Vehicles</th><th class="num">Net</th><th class="num">VAT</th><th class="num">Total</th><th>Status</th></tr></thead><tbody>${invoices
                .map(
                  (i) =>
-                   `<tr><td><a href="/o/${esc(org.id)}/invoices/${esc(i.id)}">${day(i.issued_at)}</a></td><td>${i.number ? data(i.number) : '—'}</td><td class="num" translate="no">${String(i.cases)}</td><td class="num">${lira(i.net_kurus)}</td><td class="num">${lira(i.kdv_kurus)}</td><td class="num">${lira(i.total_kurus)}</td><td>${INVOICE_STATUS[i.status]}</td></tr>`,
+                   `<tr><td><a href="/o/${esc(org.id)}/invoices/${esc(i.id)}">${day(i.issued_at)}</a></td><td>${i.number ? data(i.number) : '—'}</td><td class="num" translate="no">${String(i.cases)}</td><td class="num">${lira(i.net_kurus)}</td><td class="num">${lira(i.kdv_kurus)}</td><td class="num">${lira(i.total_kurus)}</td><td><span class="status ${i.status}">${INVOICE_STATUS[i.status]}</span></td></tr>`,
                )
                .join('')}</tbody></table></div>`,
            })}`
-         : '<p class="panel">No invoices yet. You pay only for vehicles that reach custody.</p>'
+         : `<div class="panel empty">${scene('documents')}<p>No invoices yet. You pay only for vehicles that reach custody.</p></div>`
      }`,
   );
 }
@@ -139,36 +144,51 @@ export function invoiceDetail(
 ): string {
   const org = nav.org;
   if (!org) throw new Error('invoiceDetail needs an organization');
+  const actions = `<a class="button secondary noprint" href="/o/${esc(org.id)}/invoices/${esc(invoice.id)}/lines.csv">${icon('download')}<span>Download the vehicles (CSV)</span></a>
+    <button type="button" class="secondary noprint" data-print>${icon('file')}<span>Print</span></button>
+    ${org.role === 'auditor' ? '' : `<a class="button secondary noprint" href="/o/${esc(org.id)}/support/new?category=invoice&amp;about=${encodeURIComponent(invoice.number ?? invoice.id)}">${icon('mail')}<span>Ask about this invoice</span></a>`}`;
   return layout(
     'Invoice',
     { ...nav, current: 'invoices' },
-    `${crumbs([`<a href="/o/${esc(org.id)}/invoices">Invoices</a>`, invoice.number ? data(invoice.number) : day(invoice.issued_at)])}
-     <h1>Invoice of ${day(invoice.issued_at)}</h1>
-     <div class="panel"><dl class="facts">
-       <dt>Number</dt><dd>${invoice.number ? data(invoice.number) : 'Not issued by e-Fatura yet'}</dd>
-       <dt>Net</dt><dd>${lira(invoice.net_kurus)}</dd>
-       <dt>VAT</dt><dd>${lira(invoice.kdv_kurus)}</dd>
-       ${
-         invoice.kdv_withheld_kurus
-           ? `<dt>VAT you withhold (tevkifat)</dt><dd>${lira(invoice.kdv_withheld_kurus)} <span translate="no">(${String(invoice.kdv_withholding_tenths ?? 0)}/10)</span></dd>`
-           : ''
-       }
-       <dt>To pay Emanet</dt><dd>${lira(invoice.total_kurus)}</dd>
-       <dt>Paid</dt><dd>${lira(invoice.paid_kurus)}</dd>
-       <dt>Status</dt><dd>${INVOICE_STATUS[invoice.status]}</dd>
-     </dl></div>
-     ${invoice.kdv_withheld_kurus ? '<p class="hint">As a buyer that withholds VAT (belirlenmiş alıcı), you pay the withheld part of the VAT to the tax office yourself and declare it; pay Emanet the rest.</p>' : ''}
-     <p class="hint">This page lists what is invoiced. The official invoice is the e-invoice (e-Fatura) sent to your accounting. If it has not reached you, ask us.</p>
-     <p class="noprint"><a class="button secondary" href="/o/${esc(org.id)}/invoices/${esc(invoice.id)}/lines.csv">${icon('download')} Download the vehicles (CSV)</a>
-       ${org.role === 'auditor' ? '' : `<a href="/o/${esc(org.id)}/support/new?category=invoice&amp;about=${encodeURIComponent(invoice.number ?? invoice.id)}">Ask about this invoice</a>`}</p>
-     <p class="hint noprint">To keep a copy, use your browser’s Print and choose Save as PDF.</p>
-     <h2>Vehicles</h2>
-     <table><thead><tr><th>Plate</th><th>Your reference</th><th>In custody</th><th class="num">Net</th><th class="num">VAT</th></tr></thead><tbody>${invoice.lines
-       .map(
-         (l) =>
-           `<tr><td><a href="/o/${esc(org.id)}/cases/${esc(l.case_id)}">${l.plate ? plate(l.plate) : '—'}</a></td><td>${data(l.external_ref)}</td><td>${day(l.delivered_at)}</td><td class="num">${lira(l.net_kurus)}</td><td class="num">${lira(l.kdv_kurus)}</td></tr>`,
-       )
-       .join('')}</tbody></table>`,
+    `${pageHead({
+      above: crumbs([
+        `<a href="/o/${esc(org.id)}/invoices">Invoices</a>`,
+        invoice.number ? data(invoice.number) : day(invoice.issued_at),
+      ]),
+      title: `Invoice of ${day(invoice.issued_at)}`,
+      badge: `<span class="status ${invoice.status}">${INVOICE_STATUS[invoice.status]}</span>`,
+      actions,
+    })}
+     ${card({
+       title: 'Summary',
+       body: `<dl class="facts">
+         <dt>Number</dt><dd>${invoice.number ? `<span class="copy-inline">${data(invoice.number)}${copyBtn(invoice.number)}</span>` : 'Not issued by e-Fatura yet'}</dd>
+         <dt>Net</dt><dd>${lira(invoice.net_kurus)}</dd>
+         <dt>VAT</dt><dd>${lira(invoice.kdv_kurus)}</dd>
+         ${
+           invoice.kdv_withheld_kurus
+             ? `<dt>VAT you withhold (tevkifat)</dt><dd>${lira(invoice.kdv_withheld_kurus)} <span translate="no">(${String(invoice.kdv_withholding_tenths ?? 0)}/10)</span></dd>`
+             : ''
+         }
+         <dt>To pay Emanet</dt><dd>${lira(invoice.total_kurus)}</dd>
+         <dt>Paid</dt><dd>${lira(invoice.paid_kurus)}</dd>
+         <dt>Status</dt><dd><span class="status ${invoice.status}">${INVOICE_STATUS[invoice.status]}</span></dd>
+       </dl>
+       ${invoice.kdv_withheld_kurus ? '<p class="hint">As a buyer that withholds VAT (belirlenmiş alıcı), you pay the withheld part of the VAT to the tax office yourself and declare it; pay Emanet the rest.</p>' : ''}
+       <p class="hint">This page lists what is invoiced. The official invoice is the e-invoice (e-Fatura) sent to your accounting. If it has not reached you, ask us.</p>
+       <p class="hint noprint">To keep a copy, use your browser’s Print and choose Save as PDF.</p>`,
+     })}
+     ${card({
+       title: 'Vehicles',
+       count: String(invoice.lines.length),
+       flush: true,
+       body: `<div class="table-wrap"><table><thead><tr><th>Plate</th><th>Your reference</th><th>In custody</th><th class="num">Net</th><th class="num">VAT</th></tr></thead><tbody>${invoice.lines
+         .map(
+           (l) =>
+             `<tr><td><a href="/o/${esc(org.id)}/cases/${esc(l.case_id)}">${l.plate ? plate(l.plate) : '—'}</a></td><td>${data(l.external_ref)}</td><td>${day(l.delivered_at)}</td><td class="num">${lira(l.net_kurus)}</td><td class="num">${lira(l.kdv_kurus)}</td></tr>`,
+         )
+         .join('')}</tbody></table></div>`,
+     })}`,
   );
 }
 
@@ -191,7 +211,7 @@ export function reportPage(nav: Nav, r: Report): string {
       title: 'Reports',
       ...(r.months.length
         ? {
-            actions: `<a class="button secondary" href="/o/${esc(org.id)}/reports.csv">${icon('download')}<span>Download CSV</span></a>`,
+            actions: `<a class="button secondary noprint" href="/o/${esc(org.id)}/reports.csv">${icon('download')}<span>Download CSV</span></a><button type="button" class="secondary noprint" data-print>${icon('file')}<span>Print</span></button>`,
           }
         : {}),
     })}
@@ -402,13 +422,18 @@ export function supportList(
     })}
      ${
        list.length
-         ? `<table><thead><tr><th>Subject</th><th>About</th><th>Status</th><th>Updated</th></tr></thead><tbody>${list
-             .map(
-               (t) =>
-                 `<tr><td><a href="/o/${esc(org.id)}/support/${esc(t.id)}">${data(t.subject)}</a></td><td>${CATEGORY_LABEL[t.category] ?? data(t.category)}</td><td>${TICKET_LABEL[t.status]}</td><td>${moment(t.updated_at)}</td></tr>`,
-             )
-             .join('')}</tbody></table>`
-         : '<p class="panel">No messages yet.</p>'
+         ? card({
+             title: 'Messages',
+             count: String(list.length),
+             flush: true,
+             body: `<div class="table-wrap"><table><thead><tr><th>Subject</th><th>About</th><th>Status</th><th>Updated</th></tr></thead><tbody>${list
+               .map(
+                 (t) =>
+                   `<tr><td><a href="/o/${esc(org.id)}/support/${esc(t.id)}">${data(t.subject)}</a></td><td>${CATEGORY_LABEL[t.category] ?? data(t.category)}</td><td><span class="status ${t.status === 'answered' ? 'active' : t.status === 'closed' ? 'withdrawn' : 'open'}">${TICKET_LABEL[t.status]}</span></td><td>${moment(t.updated_at)}</td></tr>`,
+               )
+               .join('')}</tbody></table></div>`,
+           })
+         : `<div class="panel empty">${scene('inbox')}<p>No messages yet.</p></div>`
      }
      <p class="hint">Never write a password or an API key in a message.</p>`,
   );
@@ -447,17 +472,21 @@ export function supportNew(
   return layout(
     'New message',
     { ...nav, current: 'support' },
-    `${crumbs([`<a href="/o/${esc(org.id)}/support">Support</a>`, 'New message'])}
-     <h1>New message</h1>
+    `${pageHead({
+      above: crumbs([`<a href="/o/${esc(org.id)}/support">Support</a>`, 'New message']),
+      title: 'New message',
+    })}
      ${answerTime}
-     ${errorText ? `<p class="error">${esc(errorText)}</p>` : ''}
-     <form method="post" action="/o/${esc(org.id)}/support/new" class="stack" enctype="multipart/form-data">
+     ${errorText ? `<p class="error" role="alert">${esc(errorText)}</p>` : ''}
+     ${card({
+       body: `<form method="post" action="/o/${esc(org.id)}/support/new" class="stack" enctype="multipart/form-data" data-validate-form>
        <label>What is it about? <select name="category">${options}</select></label>
        <label>Subject <input name="subject" required minlength="3" maxlength="120" value="${esc(values.subject ?? '')}"></label>
        <label>Message <textarea name="message" required minlength="3" maxlength="4000" rows="6">${esc(values.message ?? '')}</textarea></label>
        ${filesField()}
-       <button type="submit">Send</button>
+       <div><button type="submit">Send</button></div>
      </form>`,
+     })}`,
   );
 }
 
@@ -494,25 +523,30 @@ export function supportThread(
   return layout(
     t.ticket.subject,
     { ...nav, current: 'support' },
-    `${crumbs([`<a href="/o/${esc(org.id)}/support">Support</a>`, data(t.ticket.subject)])}${saved ? `<p class="notice">${esc(saved)}</p>` : ''}
-     <h1>${data(t.ticket.subject)}</h1>
-     <p class="hint">${CATEGORY_LABEL[t.ticket.category] ?? data(t.ticket.category)} · ${TICKET_LABEL[t.ticket.status]}</p>
+    `${saved ? `<p class="notice" role="status">${esc(saved)}</p>` : ''}${pageHead({
+      above: crumbs([`<a href="/o/${esc(org.id)}/support">Support</a>`, data(t.ticket.subject)]),
+      title: data(t.ticket.subject),
+      badge: `<span class="status ${t.ticket.status === 'answered' ? 'active' : t.ticket.status === 'closed' ? 'withdrawn' : 'open'}">${TICKET_LABEL[t.ticket.status]}</span>`,
+      meta: CATEGORY_LABEL[t.ticket.category] ?? data(t.ticket.category),
+    })}
      <ul class="cards">${t.messages
        .map(
          (m) =>
-           `<li class="card${m.author_kind === 'staff' ? ' staff' : ''}"><p class="hint">${m.author_kind === 'staff' ? '2earl' : 'Your team'} · ${moment(m.created_at)}</p><p style="white-space:pre-wrap">${data(m.body)}</p>${messageFiles(org.id, t.ticket.id, m.attachments)}</li>`,
+           `<li class="card${m.author_kind === 'staff' ? ' staff' : ''}"><p class="hint">${m.author_kind === 'staff' ? '2earl' : 'Your team'} · ${moment(m.created_at)}</p><p class="msg-body">${data(m.body)}</p>${messageFiles(org.id, t.ticket.id, m.attachments)}</li>`,
        )
        .join('')}</ul>
      ${canWrite ? rateForm(org.id, t) : ''}
-     ${errorText ? `<p class="error">${esc(errorText)}</p>` : ''}
+     ${errorText ? `<p class="error" role="alert">${esc(errorText)}</p>` : ''}
      ${
        canWrite
-         ? `<form method="post" action="/o/${esc(org.id)}/support/${esc(t.ticket.id)}/reply" class="stack" enctype="multipart/form-data">
+         ? card({
+             body: `<form method="post" action="/o/${esc(org.id)}/support/${esc(t.ticket.id)}/reply" class="stack" enctype="multipart/form-data" data-validate-form>
        <label>${closed ? 'Write again to reopen this' : 'Your reply'} <textarea name="message" required minlength="2" maxlength="4000" rows="4"></textarea></label>
        ${filesField()}
-       <button type="submit">Send</button>
+       <div><button type="submit">Send</button></div>
      </form>
-     ${closed ? '' : `<form method="post" action="/o/${esc(org.id)}/support/${esc(t.ticket.id)}/close"><button class="link" type="submit">Close this message, it is solved</button></form>`}`
+     ${closed ? '' : `<form method="post" action="/o/${esc(org.id)}/support/${esc(t.ticket.id)}/close" class="support-close"><button class="link" type="submit">Close this message, it is solved</button></form>`}`,
+           })
          : ''
      }`,
   );

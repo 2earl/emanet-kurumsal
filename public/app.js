@@ -1120,3 +1120,50 @@ const showToast = (() => {
     });
   }
 })();
+
+// One-click print buttons (data-print) without inline onclick handlers (strict CSP).
+(() => {
+  document.addEventListener('click', (event) => {
+    const target = event.target;
+    const button =
+      target && typeof target.closest === 'function' ? target.closest('button[data-print]') : null;
+    if (!button) return;
+    window.print();
+  });
+})();
+
+// Active Table of Contents scroll-spy on /docs/api.
+(() => {
+  const toc = document.querySelector('.docs .toc');
+  if (!toc || !('IntersectionObserver' in window)) return;
+  const links = Array.from(toc.querySelectorAll('a[href^="#"]'));
+  const byId = new Map();
+  const targets = [];
+  for (const a of links) {
+    const id = a.getAttribute('href')?.slice(1);
+    if (!id) continue;
+    const el = document.getElementById(id);
+    if (!el) continue;
+    byId.set(id, a);
+    targets.push(el);
+  }
+  if (targets.length === 0) return;
+  let current = '';
+  const mark = (id) => {
+    if (!id || id === current) return;
+    current = id;
+    for (const a of links) a.classList.remove('is-active');
+    const active = byId.get(id);
+    if (active) active.classList.add('is-active');
+  };
+  const observer = new window.IntersectionObserver(
+    (entries) => {
+      const visible = entries
+        .filter((e) => e.isIntersecting)
+        .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+      if (visible[0]?.target?.id) mark(visible[0].target.id);
+    },
+    { rootMargin: '-12% 0px -70% 0px', threshold: 0 },
+  );
+  for (const t of targets) observer.observe(t);
+})();

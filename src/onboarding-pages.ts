@@ -12,8 +12,9 @@ import {
   type CompanyJourney,
   type CompanyStepKey,
 } from './core';
+import { card, pageHead } from './dash';
 import { icon } from './icons';
-import { L, data, day, esc, layout, lira, type Nav } from './pages';
+import { L, copyBtn, data, day, esc, layout, lira, type Nav } from './pages';
 
 /**
  * The pages a company sees while it joins Emanet (docs/DESIGN.md §5, Onboarding): the invitation,
@@ -88,13 +89,16 @@ export function myOnboardings(nav: Nav, list: Onboarding[]): string {
   return layout(
     'Joining Emanet',
     nav,
-    `<h1>Joining Emanet</h1>
-     <table><thead><tr><th>Company</th><th>Status</th><th>Link valid until</th></tr></thead><tbody>${list
-       .map(
-         (o) =>
-           `<tr><td><a href="/onboarding/${esc(o.id)}">${data(o.details?.legalName ?? o.company)}</a></td><td>${STATUS_TEXT[o.status]}</td><td>${day(o.expires_at)}</td></tr>`,
-       )
-       .join('')}</tbody></table>`,
+    `${pageHead({ title: 'Joining Emanet' })}
+     ${card({
+       flush: true,
+       body: `<div class="table-wrap"><table><thead><tr><th>Company</th><th>Status</th><th>Link valid until</th></tr></thead><tbody>${list
+         .map(
+           (o) =>
+             `<tr><td><a href="/onboarding/${esc(o.id)}">${data(o.details?.legalName ?? o.company)}</a></td><td><span class="status ${o.status}">${STATUS_TEXT[o.status]}</span></td><td>${day(o.expires_at)}</td></tr>`,
+         )
+         .join('')}</tbody></table></div>`,
+     })}`,
   );
 }
 
@@ -308,22 +312,29 @@ export function orgStep(
   return layout(
     'Organization',
     nav,
-    `${steps(o, 'org')}
-     <h1>Your organization</h1>
-     <p class="lede">Your colleagues sign in to Emanet as members of the company’s 2earl organization. You’ll be its owner and can invite them, give roles and require two-step sign-in, at login.2earl.com.</p>
-     ${error(message)}
-     ${
-       o.org_id
-         ? `<p class="notice">Created: ${linkedName ? data(linkedName) : 'the company’s organization'}. It belongs to this application and can’t be changed.</p>`
-         : open(o)
-           ? `<h2>Create the company’s organization</h2>
-     <p class="hint">Emanet always uses a new organization, made for the company now, with you as its only member. An organization you already have can’t be used: its members and settings weren’t part of this application.</p>
-     <form method="post" class="stack">
-       <label>Organization name <input name="name" required maxlength="100" value="${esc(o.details?.legalName ?? o.company)}"></label>
-       <div><button type="submit">Create organization</button></div>
-     </form>`
-           : ''
-     }`,
+    `<div class="onboarding-shell">
+      ${steps(o, 'org')}
+      <header class="onboarding-head">
+        <p class="onboarding-eyebrow">${data(o.details?.legalName ?? o.company)}</p>
+        <h1>Your organization</h1>
+        <p class="lede">Your colleagues sign in to Emanet as members of the company’s 2earl organization. You’ll be its owner and can invite them, give roles and require two-step sign-in, at login.2earl.com.</p>
+      </header>
+      ${error(message)}
+      ${
+        o.org_id
+          ? `<p class="notice">Created: ${linkedName ? data(linkedName) : 'the company’s organization'}. It belongs to this application and can’t be changed.</p>`
+          : open(o)
+            ? card({
+                title: 'Create the company’s organization',
+                body: `<p class="hint">Emanet always uses a new organization, made for the company now, with you as its only member. An organization you already have can’t be used: its members and settings weren’t part of this application.</p>
+                <form method="post" class="stack" data-validate-form>
+                  <label>Organization name <input name="name" required maxlength="100" value="${esc(o.details?.legalName ?? o.company)}"></label>
+                  <div><button type="submit">Create organization</button></div>
+                </form>`,
+              })
+            : ''
+      }
+    </div>`,
   );
 }
 
@@ -548,42 +559,55 @@ export function documentsStep(nav: Nav, o: Onboarding, message: string | null): 
   return layout(
     'Documents',
     nav,
-    `${steps(o, 'documents')}
-     <h1>Documents</h1>
-     <p class="lede">2earl needs the signature circular (imza sirküleri) of the person who signs and the company’s tax certificate (vergi levhası). Add the Trade Registry Gazette if the signatory’s authority is there. PDF, JPEG or PNG, up to 10 MB each.</p>
-     ${error(message)}
-     ${missing.length ? `<p class="hint">Still needed:</p><ul class="plain">${missing.map((k) => `<li>${DOCUMENT_LABEL[k]}</li>`).join('')}</ul>` : ''}
-     ${
-       o.documents.length
-         ? `<table><thead><tr><th>Document</th><th>File</th><th>Added</th></tr></thead><tbody>${o.documents
-             .map(
-               (d) =>
-                 `<tr><td>${DOCUMENT_LABEL[d.kind]}</td><td>${data(d.file_name)}</td><td>${day(d.uploaded_at)}</td></tr>`,
-             )
-             .join('')}</tbody></table>`
-         : '<p class="panel">No documents yet.</p>'
-     }
-     ${
-       canUpload
-         ? `<form method="post" enctype="multipart/form-data" class="stack">
-       <label>Kind <select name="kind" required>${DOCUMENT_KINDS.map(
-         (k) => `<option value="${k}">${DOCUMENT_LABEL[k]}</option>`,
-       ).join('')}</select></label>
-       ${picker({
-         kind: 'document',
-         id: 'pick-document',
-         name: 'file',
-         label: 'File',
-         button: 'Choose the file',
-         accept: 'application/pdf,image/jpeg,image/png',
-         maxBytes: MAX_DOCUMENT_BYTES,
-         hint: 'A PDF, or a photo or scan as JPEG or PNG; at most 10 MB.',
-       })}
-       <div><button type="submit" data-picker-submit>Upload</button></div>
-     </form>`
-         : ''
-     }
-     ${open(o) && !missing.length ? `<p><a class="button" href="/onboarding/${esc(o.id)}/agreement">Continue to the agreement</a></p>` : ''}`,
+    `<div class="onboarding-shell">
+      ${steps(o, 'documents')}
+      <header class="onboarding-head">
+        <p class="onboarding-eyebrow">${data(o.details?.legalName ?? o.company)}</p>
+        <h1>Documents</h1>
+        <p class="lede">2earl needs the signature circular (imza sirküleri) of the person who signs and the company’s tax certificate (vergi levhası). Add the Trade Registry Gazette if the signatory’s authority is there. PDF, JPEG or PNG, up to 10 MB each.</p>
+      </header>
+      ${error(message)}
+      ${missing.length ? `<div class="panel"><p class="hint">Still needed:</p><ul class="plain">${missing.map((k) => `<li>${DOCUMENT_LABEL[k]}</li>`).join('')}</ul></div>` : ''}
+      ${
+        o.documents.length
+          ? card({
+              title: 'Uploaded documents',
+              count: String(o.documents.length),
+              flush: true,
+              body: `<div class="table-wrap"><table><thead><tr><th>Document</th><th>File</th><th>Added</th></tr></thead><tbody>${o.documents
+                .map(
+                  (d) =>
+                    `<tr><td>${DOCUMENT_LABEL[d.kind]}</td><td>${data(d.file_name)}</td><td>${day(d.uploaded_at)}</td></tr>`,
+                )
+                .join('')}</tbody></table></div>`,
+            })
+          : '<p class="panel">No documents yet.</p>'
+      }
+      ${
+        canUpload
+          ? card({
+              title: 'Upload a document',
+              body: `<form method="post" enctype="multipart/form-data" class="stack">
+                <label>Kind <select name="kind" required>${DOCUMENT_KINDS.map(
+                  (k) => `<option value="${k}">${DOCUMENT_LABEL[k]}</option>`,
+                ).join('')}</select></label>
+                ${picker({
+                  kind: 'document',
+                  id: 'pick-document',
+                  name: 'file',
+                  label: 'File',
+                  button: 'Choose the file',
+                  accept: 'application/pdf,image/jpeg,image/png',
+                  maxBytes: MAX_DOCUMENT_BYTES,
+                  hint: 'A PDF, or a photo or scan as JPEG or PNG; at most 10 MB.',
+                })}
+                <div><button type="submit" data-picker-submit>Upload</button></div>
+              </form>`,
+            })
+          : ''
+      }
+      ${open(o) && !missing.length ? `<div class="form-actions-bar"><a class="button secondary" href="/onboarding/${esc(o.id)}">Back to overview</a><a class="button" href="/onboarding/${esc(o.id)}/agreement"><span>Continue to the agreement</span>${icon('arrow')}</a></div>` : ''}
+    </div>`,
   );
 }
 
@@ -612,7 +636,7 @@ export function agreementStep(
             `<section><h3>${esc(s.title)}</h3>${s.paragraphs.map((p) => `<p>${esc(p)}</p>`).join('')}</section>`,
         )
         .join('')}</article>
-       <p class="hint">Version ${data(contract.version)} · SHA-256 ${data(contract.sha256)}. The agreement is in Turkish, the language that governs it.</p>`
+       <div class="contract-meta"><p class="hint">Version ${data(contract.version)} · SHA-256 ${data(contract.sha256)}. The agreement is in Turkish, the language that governs it.</p><div class="actions noprint">${copyBtn(contract.sha256)}<a class="button secondary" href="/onboarding/${esc(o.id)}/agreement.txt">${icon('download')}<span>Download text</span></a></div></div>`
     : '';
   const signForm =
     o.status === 'in_progress' && contract && o.details && !contract.final

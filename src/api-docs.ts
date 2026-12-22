@@ -618,7 +618,7 @@ curl -X POST "${base}/cases/confirm" \\
   <section id="overview">
     <h2>${T('Overview', 'Genel bakış')}</h2>
     <div class="facts-grid">
-      <div><span>${T('Base URL', 'Temel adres')}</span><code>${esc(base)}</code></div>
+      <div><span>${T('Base URL', 'Temel adres')}</span><div class="copy-inline"><code>${esc(base)}</code><button type="button" class="secondary copy-btn" data-copy="${esc(base)}">${T('Copy', 'Kopyala')}</button></div></div>
       <div><span>${T('Format', 'Biçim')}</span><strong>JSON · UTF-8 · HTTPS</strong></div>
       <div><span>${T('Authentication', 'Kimlik doğrulama')}</span><strong>${T('OAuth 2.0 token from login.2earl.com', 'login.2earl.com’dan OAuth 2.0 belirteci')}</strong></div>
       <div><span>${T('Rate limit', 'İstek sınırı')}</span><strong>${T('300 requests a minute per key', 'Anahtar başına dakikada 300 istek')}</strong></div>
@@ -799,8 +799,8 @@ ${JSON.stringify(EVENT_EXAMPLES['case.delivered'])}`,
     <h2>${T('OpenAPI and tools', 'OpenAPI ve araçlar')}</h2>
     <p>${T('The whole API is described in an OpenAPI 3.1 document: every endpoint, schema, error and webhook, with examples. It is generated from the same source as this page.', 'API’nin tamamı bir OpenAPI 3.1 belgesinde tanımlıdır: her uç nokta, şema, hata ve webhook, örnekleriyle. Bu sayfayla aynı kaynaktan üretilir.')}</p>
     <div class="facts-grid">
-      <div><span>JSON</span><code>${esc(origin)}/docs/openapi.json</code></div>
-      <div><span>YAML</span><code>${esc(origin)}/docs/openapi.yaml</code></div>
+      <div><span>JSON</span><div class="copy-inline"><code>${esc(origin)}/docs/openapi.json</code><button type="button" class="secondary copy-btn" data-copy="${esc(origin)}/docs/openapi.json">${T('Copy', 'Kopyala')}</button></div></div>
+      <div><span>YAML</span><div class="copy-inline"><code>${esc(origin)}/docs/openapi.yaml</code><button type="button" class="secondary copy-btn" data-copy="${esc(origin)}/docs/openapi.yaml">${T('Copy', 'Kopyala')}</button></div></div>
     </div>
     <table><thead><tr><th>${T('Tool', 'Araç')}</th><th>${T('How to import', 'Nasıl içe aktarılır')}</th></tr></thead><tbody>
       <tr><td>Postman</td><td>${T('Import → paste the JSON address. Set the collection’s authorization to Bearer Token with your key.', 'Import → JSON adresini yapıştırın. Koleksiyonun yetkilendirmesini anahtarınızla Bearer Token olarak ayarlayın.')}</td></tr>
