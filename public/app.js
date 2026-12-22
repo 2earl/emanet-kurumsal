@@ -992,7 +992,8 @@ const showToast = (() => {
       row.addEventListener('click', (event) => {
         const target = event.target;
         if (target?.closest?.('a, button, input, select, textarea, label, form')) return;
-        window.location.assign(href);
+        // The link itself, so whatever handles a click on it (the document viewer) does here too.
+        links[0].click();
       });
     }
   }
@@ -1117,6 +1118,167 @@ const showToast = (() => {
         submit.disabled = true;
         submit.setAttribute('aria-busy', 'true');
       }
+    });
+  }
+})();
+
+// Document viewer: a case's custody documents (links with data-view) open in a dialog over the
+// page, one after another. Only where there is room: on a phone the link opens the photo itself,
+// where pinching zooms and Back returns. A click with a modifier key still opens a tab.
+// Each photo is fetched when it is shown and never ahead: core records every look at a document.
+(() => {
+  const roomy = window.matchMedia('(min-width: 48rem) and (min-height: 30rem)');
+  if (!document.querySelector('a[data-view]')) return;
+  const tr = document.documentElement.lang === 'tr';
+  const say = {
+    prev: tr ? 'Önceki belge' : 'Previous document',
+    next: tr ? 'Sonraki belge' : 'Next document',
+    zoomIn: tr ? 'Yakınlaştır' : 'Zoom in',
+    zoomOut: tr ? 'Sığdır' : 'Fit',
+    tab: tr ? 'Yeni sekmede aç' : 'Open in a new tab',
+    close: tr ? 'Kapat' : 'Close',
+    loading: tr ? 'Yükleniyor…' : 'Loading…',
+    failed: tr
+      ? 'Bu belge burada gösterilemiyor. Yeni sekmede açmayı deneyin.'
+      : 'This document can’t be shown here. Try opening it in a new tab.',
+  };
+  const svg = (path) =>
+    `<svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
+
+  const dialog = document.createElement('dialog');
+  dialog.className = 'viewer';
+  dialog.setAttribute('closedby', 'any');
+  dialog.setAttribute('aria-labelledby', 'viewer-title');
+  dialog.innerHTML = `<header class="viewer-head">
+      <div class="viewer-name"><h1 id="viewer-title"></h1><p class="hint"></p></div>
+      <button type="button" class="secondary" data-viewer="zoom"></button>
+      <a class="button secondary" data-viewer="tab" target="_blank" rel="noopener">${svg('<path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>')}<span>${say.tab}</span></a>
+      <button type="button" class="secondary" data-viewer="close" autofocus>${say.close}</button>
+    </header>
+    <div class="viewer-body">
+      <div class="viewer-stage"></div>
+      <p class="viewer-note" role="status"></p>
+      <button type="button" class="secondary viewer-step" data-viewer="prev" aria-label="${say.prev}">${svg('<path d="M15 5l-7 7 7 7"/>')}</button>
+      <button type="button" class="secondary viewer-step" data-viewer="next" aria-label="${say.next}">${svg('<path d="M9 5l7 7-7 7"/>')}</button>
+    </div>`;
+  document.body.append(dialog);
+  const part = (name) => dialog.querySelector(`[data-viewer="${name}"]`);
+  const title = dialog.querySelector('h1');
+  const about = dialog.querySelector('.hint');
+  const stage = dialog.querySelector('.viewer-stage');
+  const note = dialog.querySelector('.viewer-note');
+  const [zoom, tab, close, prev, next] = ['zoom', 'tab', 'close', 'prev', 'next'].map(part);
+
+  let links = [];
+  let at = 0;
+  let img = null;
+  let zoomed = false;
+
+  /** How wide the photo is when zoomed: 2.5 times its fitted size, never beyond its own pixels. */
+  const zoomWidth = () => Math.min(img.naturalWidth, img.clientWidth * 2.5);
+
+  // `point` is where the photo was clicked, as fractions of it: that spot is kept in view.
+  function setZoom(on, point = { x: 0.5, y: 0.5 }) {
+    zoomed = on;
+    zoom.textContent = on ? say.zoomOut : say.zoomIn;
+    if (img) img.style.width = on ? `${zoomWidth()}px` : '';
+    stage.classList.toggle('is-zoomed', on);
+    if (on) {
+      // Focusable, so the arrow keys move around the photo.
+      stage.tabIndex = 0;
+      stage.scrollLeft = point.x * stage.scrollWidth - stage.clientWidth / 2;
+      stage.scrollTop = point.y * stage.scrollHeight - stage.clientHeight / 2;
+    } else stage.removeAttribute('tabindex');
+  }
+
+  function show(index) {
+    at = index;
+    const link = links[at];
+    title.textContent = link.textContent.trim();
+    const taken = link.closest('tr')?.querySelector('time')?.textContent.trim();
+    about.textContent = [taken, `${at + 1} / ${links.length}`].filter(Boolean).join(' · ');
+    tab.href = link.href;
+    prev.hidden = next.hidden = links.length < 2;
+    // Not `disabled`: that would drop the focus of someone stepping with the keyboard.
+    prev.setAttribute('aria-disabled', String(at === 0));
+    next.setAttribute('aria-disabled', String(at === links.length - 1));
+    setZoom(false);
+    zoom.hidden = true;
+    note.textContent = say.loading;
+    const photo = document.createElement('img');
+    img = photo;
+    photo.alt = title.textContent;
+    photo.addEventListener('load', () => {
+      if (img !== photo) return;
+      note.textContent = '';
+      photo.classList.add('is-ready');
+      zoom.hidden = zoomWidth() < photo.clientWidth * 1.1;
+      stage.classList.toggle('can-zoom', !zoom.hidden);
+    });
+    photo.addEventListener('error', () => {
+      if (img !== photo) return;
+      photo.remove();
+      note.textContent = say.failed;
+    });
+    photo.addEventListener('click', (e) => {
+      if (zoom.hidden) return;
+      const r = photo.getBoundingClientRect();
+      setZoom(!zoomed, {
+        x: (e.clientX - r.left) / r.width,
+        y: (e.clientY - r.top) / r.height,
+      });
+    });
+    stage.classList.remove('can-zoom');
+    stage.replaceChildren(photo);
+    photo.src = link.href;
+  }
+
+  const step = (by) => {
+    if (links[at + by]) show(at + by);
+  };
+
+  document.addEventListener('click', (e) => {
+    const link = e.target?.closest?.('a[data-view]');
+    if (!link || e.defaultPrevented || !roomy.matches) return;
+    if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    // Read now: the table may have been sorted since.
+    links = Array.from(document.querySelectorAll('a[data-view]'));
+    dialog.showModal();
+    show(links.indexOf(link));
+  });
+  prev.addEventListener('click', () => step(-1));
+  next.addEventListener('click', () => step(1));
+  zoom.addEventListener('click', () => setZoom(!zoomed));
+  close.addEventListener('click', () => dialog.close());
+  dialog.addEventListener('close', () => {
+    // Stops a photo still on its way.
+    img?.removeAttribute('src');
+    img = null;
+    stage.replaceChildren();
+    note.textContent = '';
+  });
+  dialog.addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    // The page's own shortcuts (j, k, /) are for the page underneath.
+    e.stopPropagation();
+    if (zoomed) return;
+    if (e.key === 'ArrowLeft') step(-1);
+    else if (e.key === 'ArrowRight') step(1);
+  });
+
+  // Safari has no closedby yet: a press and release outside closes.
+  if (!('closedBy' in window.HTMLDialogElement.prototype)) {
+    let pressedOutside = false;
+    const outside = (e) => {
+      const r = dialog.getBoundingClientRect();
+      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+    };
+    dialog.addEventListener('pointerdown', (e) => {
+      pressedOutside = outside(e);
+    });
+    dialog.addEventListener('pointerup', (e) => {
+      if (pressedOutside && outside(e)) dialog.close();
     });
   }
 })();
