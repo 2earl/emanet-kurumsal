@@ -542,35 +542,84 @@ label.inline input {
 }
 
 article.contract {
-  max-height: 60vh;
+  max-height: min(68vh, 42rem);
   overflow-y: auto;
-  padding: 1.5rem clamp(1rem, 3vw, 2rem);
-  background: var(--paper);
+  padding: clamp(1.5rem, 3.5vw, 2.5rem) clamp(1.25rem, 4vw, 2.75rem);
+  background: var(--surface);
+  color: var(--fg);
   border: 1px solid var(--rule);
-  font-family: Georgia, 'Times New Roman', serif;
-  line-height: 1.65;
-  margin: 1rem 0 0.5rem;
+  border-radius: 14px;
+  box-shadow: var(--card-highlight), var(--shadow-card);
+  font-family: var(--body);
+  font-size: 0.985rem;
+  font-optical-sizing: auto;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.78;
+  letter-spacing: -0.004em;
+  margin: 0.25rem 0;
+  overscroll-behavior: contain;
+  -webkit-font-smoothing: antialiased;
 }
 
 .panel h2:first-child {
   margin-top: 0;
 }
 
+article.contract > section {
+  max-width: 66ch;
+  margin-inline: auto;
+}
+
+article.contract > section + section {
+  margin-top: 1.6rem;
+  padding-top: 1.4rem;
+  border-top: 1px solid var(--rule);
+}
+
 article.contract h3 {
-  font-size: 1rem;
-  margin: 1.5rem 0 0.5rem;
+  font-family: var(--display);
+  font-size: 1.05rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.35;
+  color: var(--fg);
+  margin: 0 0 0.7rem;
+}
+
+article.contract section:first-child {
+  padding-bottom: 1.25rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+article.contract section:first-child + section {
+  margin-top: 1.4rem;
+  padding-top: 0;
+  border-top: 0;
 }
 
 article.contract section:first-child h3 {
-  margin-top: 0;
-  text-align: center;
-  font-size: 1.15rem;
+  margin: 0 0 0.35rem;
+  text-align: left;
+  font-size: 1.25rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+article.contract section:first-child p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
 }
 
 article.contract p {
-  margin: 0 0 0.75rem;
-  text-align: justify;
-  hyphens: auto;
+  margin: 0 0 0.95rem;
+  text-align: left;
+  text-wrap: pretty;
+  color: color-mix(in srgb, var(--fg) 90%, var(--muted));
+}
+
+article.contract p:last-child {
+  margin-bottom: 0;
 }
 
 /* A case's history: time, then what happened, oldest first. */
