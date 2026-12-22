@@ -60,11 +60,13 @@ export function caseExtras(
           .join('')}</ol>`,
       })
     : '';
+  // data-view: public/app.js opens the document over this page where the screen has room for it.
+  // No thumbnails: core records every look at a document, so none is fetched before it is opened.
   const docs = documents.length
     ? `<section class="card flush"><div class="card-head"><h2>Custody documents <span class="count" translate="no">${String(documents.length)}</span></h2></div><div class="card-body"><div class="table-wrap"><table><thead><tr><th>Document</th><th>Taken</th><th>SHA-256</th></tr></thead><tbody>${documents
         .map(
           (d) =>
-            `<tr><td><a href="/o/${esc(orgId)}/cases/${esc(caseId)}/documents/${esc(d.id)}">${DOCUMENT_LABEL[d.kind]}</a></td><td>${d.taken_at === null ? '—' : moment(d.taken_at)}</td><td><span class="copy-inline"><code translate="no">${esc(d.sha256.slice(0, 16))}…</code>${copyBtn(d.sha256)}</span></td></tr>`,
+            `<tr><td><a href="/o/${esc(orgId)}/cases/${esc(caseId)}/documents/${esc(d.id)}" data-view>${DOCUMENT_LABEL[d.kind]}</a></td><td>${d.taken_at === null ? '—' : moment(d.taken_at)}</td><td><span class="copy-inline"><code translate="no">${esc(d.sha256.slice(0, 16))}…</code>${copyBtn(d.sha256)}</span></td></tr>`,
         )
         .join('')}</tbody></table></div></div>
        <div class="card-foot"><span>Accepted by Emanet when it confirmed the delivery. Each file’s SHA-256 lets you check that it hasn’t changed since.</span></div></section>`

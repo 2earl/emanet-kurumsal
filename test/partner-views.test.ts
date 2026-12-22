@@ -36,6 +36,10 @@ describe('what a partner sees', () => {
     ).text();
     expect(after).toContain('In custody');
     expect(after).toContain('Custodian’s receipt');
+    // Opens over the page (public/app.js). No look is recorded before someone opens it, so the
+    // page must not fetch the picture itself.
+    expect(after).toContain(`/documents/doc-1" data-view>`);
+    expect(after).not.toMatch(/<img[^>]+\/documents\//);
     const doc = await request(`/o/org-1/cases/${id}/documents/doc-1`, {
       headers: { Cookie: member },
     });
