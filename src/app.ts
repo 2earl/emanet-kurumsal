@@ -136,8 +136,8 @@ const ERROR_TEXT: Record<string, string> = {
   vin_mismatch: 'This reference was created with another chassis number.',
   conflict_retry: 'Someone changed this vehicle at the same moment. Send it again.',
   delivery_in_review:
-    'This vehicle has been reported as delivered to a custodian car park, and 2earl is checking it. The case can’t be changed or withdrawn until that is decided.',
-  no_price_list: 'Your organization has no price list yet. Ask 2earl to set it up.',
+    'This vehicle has been reported as delivered to a custodian car park, and Emanet is checking it. The case can’t be changed or withdrawn until that is decided.',
+  no_price_list: 'Your organization has no price list yet. Ask Emanet to set it up.',
   partner_not_active: 'Your organization isn’t active in Emanet.',
   invalid_field: 'A field has a value that isn’t allowed.',
   unknown_field: 'A field isn’t known for your organization.',
@@ -190,7 +190,7 @@ export function createApp(now: () => number) {
       pages.problem(
         { signedIn: false },
         'Something went wrong',
-        'That didn’t work, and 2earl has been told. Try again in a moment.',
+        'That didn’t work, and we’ve been told. Try again in a moment.',
       ),
       500,
     );
@@ -619,7 +619,7 @@ export function createApp(now: () => number) {
         pages.problem(
           { signedIn: true },
           'Not active yet',
-          '2earl hasn’t activated this organization in Emanet yet.',
+          'This organization hasn’t been activated in Emanet yet.',
         ),
         403,
       );
@@ -631,8 +631,8 @@ export function createApp(now: () => number) {
           { signedIn: true },
           customer ? 'Emanet is paused for this organization' : 'Emanet isn’t turned on yet',
           customer
-            ? '2earl has paused this organization’s use of Emanet. Write to iletisim@emanet.dev if you think that’s a mistake.'
-            : 'This organization is set up, but 2earl hasn’t turned Emanet on for it in your 2earl account yet. It happens once the agreement is in place; write to iletisim@emanet.dev if it takes long.',
+            ? 'This organization’s use of Emanet is paused. Write to iletisim@emanet.dev if you think that’s a mistake.'
+            : 'This organization is set up, but Emanet isn’t turned on for it yet. It happens once the agreement is in place; write to iletisim@emanet.dev if it takes long.',
         ),
         403,
       );

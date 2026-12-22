@@ -108,7 +108,7 @@ export function registerOnboarding(app: Hono<AppEnv>, nav: (c: AppContext) => Na
   app.get('/onboarding/:id', async (c) => {
     const o = await load(c);
     if (o instanceof Response) return o;
-    const message = c.req.query('signed') ? 'Thank you. 2earl has been told.' : null;
+    const message = c.req.query('signed') ? 'Thank you. We’ve been told.' : null;
     return c.html(pages.overview(nav(c), o, message));
   });
 

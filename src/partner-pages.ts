@@ -23,8 +23,8 @@ import { copyBtn, crumbs, data, day, esc, layout, lira, moment, plate, type Nav 
 const EVENT_LABEL: Record<TimelineEvent, string> = {
   created: 'Added',
   updated: 'Changed',
-  identity_accepted: 'Vehicle checked by 2earl',
-  identity_rejected: 'Not accepted by 2earl',
+  identity_accepted: 'Vehicle checked by Emanet',
+  identity_rejected: 'Not accepted by Emanet',
   withdrawn: 'Withdrawn',
   expired: 'Expired',
   delivered: 'In custody',
@@ -67,11 +67,11 @@ export function caseExtras(
             `<tr><td><a href="/o/${esc(orgId)}/cases/${esc(caseId)}/documents/${esc(d.id)}">${DOCUMENT_LABEL[d.kind]}</a></td><td>${d.taken_at === null ? '—' : moment(d.taken_at)}</td><td><span class="copy-inline"><code translate="no">${esc(d.sha256.slice(0, 16))}…</code>${copyBtn(d.sha256)}</span></td></tr>`,
         )
         .join('')}</tbody></table></div></div>
-       <div class="card-foot"><span>Accepted by 2earl when it confirmed the delivery. Each file’s SHA-256 lets you check that it hasn’t changed since.</span></div></section>`
+       <div class="card-foot"><span>Accepted by Emanet when it confirmed the delivery. Each file’s SHA-256 lets you check that it hasn’t changed since.</span></div></section>`
     : '';
   const ask = !canAsk
     ? ''
-    : `<a class="button secondary noprint" href="/o/${esc(orgId)}/support/new?category=case&amp;about=${encodeURIComponent(ref)}">${icon('mail')}<span>Ask 2earl about this case</span></a>`;
+    : `<a class="button secondary noprint" href="/o/${esc(orgId)}/support/new?category=case&amp;about=${encodeURIComponent(ref)}">${icon('mail')}<span>Ask Emanet about this case</span></a>`;
   return { main: timeline + docs, ask };
 }
 
@@ -364,8 +364,8 @@ const CATEGORY_LABEL: Record<string, string> = {
   other: 'Something else',
 };
 const TICKET_LABEL: Record<Ticket['status'], string> = {
-  open: 'Waiting for 2earl',
-  answered: '2earl answered',
+  open: 'Waiting for Emanet',
+  answered: 'Emanet answered',
   closed: 'Solved',
 };
 
@@ -413,7 +413,7 @@ export function supportList(
     { ...nav, current: 'support' },
     `${saved ? `<p class="notice">${esc(saved)}</p>` : ''}${pageHead({
       title: 'Support',
-      lede: 'Ask 2earl about a case, an invoice or the integration. We answer here and email whoever asked.',
+      lede: 'Ask Emanet about a case, an invoice or the integration. We answer here and email whoever asked.',
       ...(canWrite
         ? {
             actions: `<a class="button" href="/o/${esc(org.id)}/support/new">${icon('plus')}<span>New message</span></a>`,
@@ -532,7 +532,7 @@ export function supportThread(
      <ul class="cards">${t.messages
        .map(
          (m) =>
-           `<li class="card${m.author_kind === 'staff' ? ' staff' : ''}"><p class="hint">${m.author_kind === 'staff' ? '2earl' : 'Your team'} · ${moment(m.created_at)}</p><p class="msg-body">${data(m.body)}</p>${messageFiles(org.id, t.ticket.id, m.attachments)}</li>`,
+           `<li class="card${m.author_kind === 'staff' ? ' staff' : ''}"><p class="hint">${m.author_kind === 'staff' ? 'Emanet' : 'Your team'} · ${moment(m.created_at)}</p><p class="msg-body">${data(m.body)}</p>${messageFiles(org.id, t.ticket.id, m.attachments)}</li>`,
        )
        .join('')}</ul>
      ${canWrite ? rateForm(org.id, t) : ''}
