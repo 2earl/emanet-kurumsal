@@ -108,10 +108,14 @@ describe('joining Emanet', () => {
     // Organization: a new one from login.
     const org = await post(`/onboarding/${id}/org`, cookie, { mode: 'new', name: 'Örnek Bank' });
     expect(org.headers.get('Location')).toBe(`/onboarding/${id}/details`);
-    // Details: a bad VKN is shown back with its own message.
+    // Details: a bad VKN is shown back with its own message and highlights the VKN field.
     const bad = await post(`/onboarding/${id}/details`, cookie, { ...DETAILS, vkn: '12' });
     expect(bad.status).toBe(422);
-    expect(await bad.text()).toContain('The tax number has 10 digits');
+    const badHtml = await bad.text();
+    expect(badHtml).toContain('The tax number has 10 digits');
+    expect(badHtml).toContain('id="f-vkn"');
+    expect(badHtml).toContain('aria-invalid="true" class="is-server-invalid"');
+    expect(badHtml).toContain('onboarding-nav');
     const good = await post(`/onboarding/${id}/details`, cookie, DETAILS);
     expect(good.headers.get('Location')).toBe(`/onboarding/${id}/documents`);
     // Documents: what the bytes are, not what the name says.

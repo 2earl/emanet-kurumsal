@@ -112,16 +112,32 @@ function stepsDone(o: Onboarding): Record<Step, boolean> {
 
 function steps(o: Onboarding, current: Step | null): string {
   const done = stepsDone(o);
-  const item = (step: Step, label: string) => {
-    const mark = done[step] ? '<span class="done">Done</span>' : '<span class="todo">To do</span>';
-    return `<li${current === step ? ' aria-current="step"' : ''}><a href="/onboarding/${esc(o.id)}/${step}">${label}</a> ${mark}</li>`;
+  const order: [Step, string][] = [
+    ['org', 'Organization'],
+    ['details', 'Company details'],
+    ['documents', 'Documents'],
+    ['agreement', 'Agreement'],
+  ];
+  const stepIndex = current ? order.findIndex(([k]) => k === current) + 1 : 0;
+  const item = ([step, label]: [Step, string], idx: number) => {
+    const isCurrent = current === step;
+    const isDone = done[step];
+    const cls = [isDone ? 'is-done' : '', isCurrent ? 'is-current' : ''].filter(Boolean).join(' ');
+    const badge = isDone
+      ? `<span class="step-num" aria-hidden="true">${icon('check')}</span>`
+      : `<span class="step-num" aria-hidden="true">${String(idx + 1)}</span>`;
+    const mark = isDone ? '<span class="done">Done</span>' : '<span class="todo">To do</span>';
+    return `<li${cls ? ` class="${cls}"` : ''}${isCurrent ? ' aria-current="step"' : ''}><a href="/onboarding/${esc(o.id)}/${step}">${badge}<span class="step-meta"><span class="step-title">${label}</span>${mark}</span></a></li>`;
   };
-  return `<ol class="steps">
-    ${item('org', 'Organization')}
-    ${item('details', 'Company details')}
-    ${item('documents', 'Documents')}
-    ${item('agreement', 'Agreement')}
-  </ol>`;
+  return `<div class="onboarding-nav">
+    <div class="onboarding-nav-top">
+      <a class="back-link" href="/onboarding/${esc(o.id)}">${icon('undo')}<span>Back to overview</span></a>
+      ${stepIndex > 0 ? `<span class="step-counter" translate="no">${esc(L(`Step ${String(stepIndex)} of 4`, `Adım ${String(stepIndex)} / 4`))}</span>` : ''}
+    </div>
+    <nav aria-label="Onboarding steps">
+      <ol class="steps">${order.map(item).join('')}</ol>
+    </nav>
+  </div>`;
 }
 
 const open = (o: Onboarding) => o.status === 'in_progress';
@@ -316,44 +332,212 @@ export function detailsStep(
   o: Onboarding,
   values: Partial<Record<keyof CompanyDetails, string | boolean | null>>,
   message: string | null,
+  invalidField: string | null = null,
 ): string {
   const v = (key: keyof CompanyDetails) => {
     const value = values[key];
     return typeof value === 'string' ? esc(value) : '';
   };
-  const input = (key: keyof CompanyDetails, label: string, attrs = '', hint = '') =>
-    `<label>${label}${hint ? ` <small>${hint}</small>` : ''}<input name="${key}" value="${v(key)}" ${attrs}></label>`;
-  const readonly = open(o) ? '' : ' disabled';
+  const field = (opts: {
+    key: Exclude<keyof CompanyDetails, 'eInvoice'>;
+    label: string;
+    attrs?: string;
+    hint?: string;
+    optional?: boolean;
+    span2?: boolean;
+    textarea?: boolean;
+  }) => {
+    const id = `f-${opts.key}`;
+    const hintId = `h-${opts.key}`;
+    const errId = `err-${opts.key}`;
+    const serverInvalid = invalidField === opts.key;
+    const errText = FIELD_TEXT[opts.key];
+    const describedBy = [opts.hint ? hintId : '', serverInvalid && errText ? errId : '']
+      .filter(Boolean)
+      .join(' ');
+    const commonAttrs = [
+      `id="${id}"`,
+      `name="${opts.key}"`,
+      describedBy ? `aria-describedby="${describedBy}"` : '',
+      errText ? `data-error="${errId}"` : '',
+      serverInvalid ? 'aria-invalid="true" class="is-server-invalid"' : '',
+      opts.attrs ?? '',
+    ]
+      .filter(Boolean)
+      .join(' ');
+    const control = opts.textarea
+      ? `<textarea ${commonAttrs}>${v(opts.key)}</textarea>`
+      : `<input value="${v(opts.key)}" ${commonAttrs}>`;
+    return `<div class="field${opts.span2 ? ' span-2' : ''}${serverInvalid ? ' has-server-error' : ''}">
+      <div class="field-head">
+        <label for="${id}">${opts.label}</label>
+        ${opts.optional ? '<span class="field-badge">Optional</span>' : ''}
+      </div>
+      ${opts.hint ? `<p class="field-hint" id="${hintId}">${opts.hint}</p>` : ''}
+      <div class="field-control">${control}${errText ? `<p class="field-error" id="${errId}">${icon('alert')}<span>${esc(errText)}</span></p>` : ''}</div>
+    </div>`;
+  };
+  const editable = open(o);
+  const readonly = editable ? '' : ' disabled';
+  const companyName = data(o.details?.legalName ?? o.company);
   return layout(
     'Company details',
     nav,
-    `${steps(o, 'details')}
-     <h1>Company details</h1>
-     <p class="lede">As on your trade registry and tax records. They go into the agreement and onto 2earl’s invoices.</p>
-     ${error(message)}
-     <form method="post" class="stack">
-       <fieldset${readonly}><legend>Company</legend><div class="grid2">
-         ${input('legalName', 'Legal name', 'required maxlength="200" autocomplete="organization"', 'e.g. Örnek Bankası A.Ş.')}
-         ${input('vkn', 'Tax number (VKN)', 'required inputmode="numeric" pattern="[0-9]{10,11}" maxlength="11"')}
-         ${input('taxOffice', 'Tax office', 'required maxlength="100"')}
-         ${input('mersis', 'MERSİS number', 'inputmode="numeric" pattern="[0-9]{16}" maxlength="16"', 'optional')}
-         ${input('kep', 'KEP address', 'type="email" maxlength="254"', 'optional; for formal notices')}
-       </div>
-       <label>Registered address <textarea name="address" required maxlength="400" rows="2">${v('address')}</textarea></label>
-       <label class="inline"><input type="checkbox" name="eInvoice" value="1"${values.eInvoice === true || values.eInvoice === '1' ? ' checked' : ''}> <span>The company is registered for e-invoice (e-Fatura)</span></label>
-       </fieldset>
-       <fieldset${readonly}><legend>Who signs</legend><div class="grid2">
-         ${input('signatoryName', 'Full name', 'required maxlength="120" autocomplete="name"', 'as on the signature circular')}
-         ${input('signatoryTitle', 'Title', 'required maxlength="120"')}
-       </div></fieldset>
-       <fieldset${readonly}><legend>Contacts</legend><div class="grid2">
-         ${input('billingEmail', 'Invoices to', 'type="email" required maxlength="254"')}
-         ${input('operationsName', 'Operations contact', 'required maxlength="120"')}
-         ${input('operationsEmail', 'Operations email', 'type="email" required maxlength="254"')}
-         ${input('operationsPhone', 'Operations phone', 'type="tel" required maxlength="20" autocomplete="tel"', '+90 212 555 00 00')}
-       </div></fieldset>
-       ${open(o) ? '<div><button type="submit">Save and continue</button></div>' : ''}
-     </form>`,
+    `<div class="onboarding-shell">
+      ${steps(o, 'details')}
+      <header class="onboarding-head">
+        <p class="onboarding-eyebrow">${companyName}</p>
+        <h1>Company details</h1>
+        <p class="lede">As on your trade registry and tax records. They go into the agreement and onto 2earl’s invoices.</p>
+      </header>
+      ${!editable ? '<p class="notice">These details can no longer be edited.</p>' : ''}
+      ${message ? `<div class="error form-alert" role="alert">${icon('alert')}<span>${esc(message)}</span></div>` : ''}
+      <form method="post" class="onboarding-form" data-validate-form>
+        <section class="card form-section">
+          <div class="card-head">
+            <div class="form-section-head">
+              <span class="form-section-icon">${icon('partners')}</span>
+              <div>
+                <h2>Company</h2>
+                <p>Trade registry, tax identity, and official address.</p>
+              </div>
+            </div>
+          </div>
+          <fieldset class="card-body form-fieldset"${readonly}>
+            <legend class="visually-hidden">Company</legend>
+            <div class="form-grid">
+              ${field({
+                key: 'legalName',
+                label: 'Legal name',
+                attrs: 'required maxlength="200" autocomplete="organization" enterkeyhint="next"',
+                hint: 'e.g. Örnek Bankası A.Ş.',
+                span2: true,
+              })}
+              ${field({
+                key: 'vkn',
+                label: 'Tax number (VKN)',
+                attrs:
+                  'required inputmode="numeric" pattern="[0-9]{10,11}" maxlength="11" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="next"',
+                hint: '10 digits, or 11 for a sole proprietor',
+              })}
+              ${field({
+                key: 'taxOffice',
+                label: 'Tax office',
+                attrs: 'required maxlength="100" enterkeyhint="next"',
+                hint: 'e.g. Büyük Mükellefler',
+              })}
+              ${field({
+                key: 'mersis',
+                label: 'MERSİS number',
+                attrs:
+                  'inputmode="numeric" pattern="[0-9]{16}" maxlength="16" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="next"',
+                hint: '16 digits',
+                optional: true,
+              })}
+              ${field({
+                key: 'kep',
+                label: 'KEP address',
+                attrs:
+                  'type="email" maxlength="254" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="next"',
+                hint: 'For formal notices',
+                optional: true,
+              })}
+              ${field({
+                key: 'address',
+                label: 'Registered address',
+                attrs: 'required maxlength="400" rows="3" autocomplete="street-address"',
+                span2: true,
+                textarea: true,
+              })}
+              <div class="field span-2">
+                <label class="check-card" for="f-eInvoice">
+                  <input id="f-eInvoice" type="checkbox" name="eInvoice" value="1"${values.eInvoice === true || values.eInvoice === '1' ? ' checked' : ''}>
+                  <span class="check-card-copy">
+                    <strong>The company is registered for e-invoice (e-Fatura)</strong>
+                    <span>2earl issues e-Fatura when registered, otherwise e-Arşiv.</span>
+                  </span>
+                </label>
+              </div>
+            </div>
+          </fieldset>
+        </section>
+
+        <section class="card form-section">
+          <div class="card-head">
+            <div class="form-section-head">
+              <span class="form-section-icon">${icon('reviews')}</span>
+              <div>
+                <h2>Who signs</h2>
+                <p>The authorised signatory named on the signature circular.</p>
+              </div>
+            </div>
+          </div>
+          <fieldset class="card-body form-fieldset"${readonly}>
+            <legend class="visually-hidden">Who signs</legend>
+            <div class="form-grid">
+              ${field({
+                key: 'signatoryName',
+                label: 'Full name',
+                attrs: 'required maxlength="120" autocomplete="name" enterkeyhint="next"',
+                hint: 'as on the signature circular',
+              })}
+              ${field({
+                key: 'signatoryTitle',
+                label: 'Title',
+                attrs:
+                  'required maxlength="120" autocomplete="organization-title" enterkeyhint="next"',
+                hint: 'e.g. Deputy General Manager',
+              })}
+            </div>
+          </fieldset>
+        </section>
+
+        <section class="card form-section">
+          <div class="card-head">
+            <div class="form-section-head">
+              <span class="form-section-icon">${icon('mail')}</span>
+              <div>
+                <h2>Contacts</h2>
+                <p>Where 2earl sends invoices and day-to-day operational notices.</p>
+              </div>
+            </div>
+          </div>
+          <fieldset class="card-body form-fieldset"${readonly}>
+            <legend class="visually-hidden">Contacts</legend>
+            <div class="form-grid">
+              ${field({
+                key: 'billingEmail',
+                label: 'Invoices to',
+                attrs:
+                  'type="email" required maxlength="254" autocomplete="email" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="next"',
+              })}
+              ${field({
+                key: 'operationsName',
+                label: 'Operations contact',
+                attrs: 'required maxlength="120" enterkeyhint="next"',
+              })}
+              ${field({
+                key: 'operationsEmail',
+                label: 'Operations email',
+                attrs:
+                  'type="email" required maxlength="254" autocomplete="email" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="next"',
+              })}
+              ${field({
+                key: 'operationsPhone',
+                label: 'Operations phone',
+                attrs: 'type="tel" required maxlength="20" autocomplete="tel" enterkeyhint="done"',
+                hint: '+90 212 555 00 00',
+              })}
+            </div>
+          </fieldset>
+        </section>
+
+        <div class="form-actions-bar">
+          <a class="button secondary" href="/onboarding/${esc(o.id)}">Back to overview</a>
+          ${editable ? `<button type="submit"><span>Save and continue</span>${icon('arrow')}</button>` : ''}
+        </div>
+      </form>
+    </div>`,
   );
 }
 

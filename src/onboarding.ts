@@ -194,6 +194,7 @@ export function registerOnboarding(app: Hono<AppEnv>, nav: (c: AppContext) => Na
           o,
           values as Record<keyof CompanyDetails, string>,
           pages.onboardingError(saved.error, saved.detail),
+          saved.error === 'invalid_details' ? (saved.detail ?? null) : null,
         ),
         422,
       );
