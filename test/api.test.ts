@@ -162,4 +162,57 @@ describe('API', () => {
       await authz.testDeny('sa_test0000000001', 'org-1', []);
     }
   });
+
+  it('lists unpaid invoices, creates an invoice with e-Fatura number, and submits payment notice without marking paid', async () => {
+    const k = token(['emanet:cases.read', 'emanet:cases.write', 'emanet:invoices.read']);
+
+    // Filter unpaid invoices.
+    const unpaidRes = await api('/invoices?status=unpaid', k);
+    expect(unpaidRes.status).toBe(200);
+    const unpaid = await unpaidRes.json<{ id: string; status: string }[]>();
+    expect(unpaid.every((i) => i.status === 'issued')).toBe(true);
+    expect((await api('/invoices?status=bogus', k)).status).toBe(400);
+
+    // Deliver a vehicle, inspect uninvoiced, and create an invoice with e-Fatura number.
+    const added = await (
+      await api('/cases', k, { method: 'POST', body: caseJson({ external_ref: 'INV-API-1' }) })
+    ).json<{ id: string }>();
+    await coreHooks().testDeliver('org-1', added.id);
+
+    const uninv = await (
+      await api('/invoices/uninvoiced', k)
+    ).json<{ count: number; cases: { case_id: string }[] }>();
+    expect(uninv.count).toBe(1);
+    expect(uninv.cases[0]?.case_id).toBe(added.id);
+
+    const createdRes = await api('/invoices', k, {
+      method: 'POST',
+      body: { number: 'GIB2026000000999' },
+    });
+    expect(createdRes.status).toBe(201);
+    const created = await createdRes.json<{ id: string; number: string; total_kurus: number }>();
+    expect(created.number).toBe('GIB2026000000999');
+
+    // Update e-Fatura number.
+    const updatedNo = await api(`/invoices/${created.id}/number`, k, {
+      method: 'POST',
+      body: { number: 'GIB2026000001000' },
+    });
+    expect(updatedNo.status).toBe(200);
+
+    // Inform Emanet of payment — status MUST remain 'issued' (only Merkez marks paid).
+    const noticeRes = await api(`/invoices/${created.id}/payment-notice`, k, {
+      method: 'POST',
+      body: {
+        bank_ref: 'EFT-2026-554433',
+        amount_kurus: created.total_kurus,
+        value_date: '2026-12-23',
+        note: 'API havale bildirimi',
+      },
+    });
+    expect(noticeRes.status).toBe(200);
+    const notice = await noticeRes.json<{ status: string; payment_notice_ref: string }>();
+    expect(notice.status).toBe('issued');
+    expect(notice.payment_notice_ref).toBe('EFT-2026-554433');
+  });
 });

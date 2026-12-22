@@ -339,4 +339,51 @@ describe('the overview', () => {
     expect(hooksHtml).toContain('data-copy="https://bank.example/events"');
     expect(hooksHtml).toContain('<span class="status active">On</span>');
   });
+
+  it('lets a partner create an invoice with e-Fatura number and send a payment notice from UI', async () => {
+    const member = await signIn('member-1');
+    const auditor = await signIn('auditor-1');
+    const caseId = await savedCase(member);
+    await coreHooks().testDeliver('org-1', caseId);
+
+    // Uninvoiced delivered vehicle appears on /invoices with Create invoice form.
+    const listHtml = await (
+      await request('/o/org-1/invoices?status=unpaid', { headers: { Cookie: member } })
+    ).text();
+    expect(listHtml).toContain('Delivered vehicles ready to invoice');
+    expect(listHtml).toContain('Create invoice');
+
+    // Auditor cannot create an invoice or send payment notices.
+    expect((await post('/o/org-1/invoices', auditor, { number: 'GIB2026000000111' })).status).toBe(
+      403,
+    );
+    expect(
+      (await post('/o/org-1/invoices/inv-1/payment-notice', auditor, { bank_ref: 'EFT-999' }))
+        .status,
+    ).toBe(403);
+
+    // Member creates invoice with e-Fatura number.
+    const created = await post('/o/org-1/invoices', member, { number: 'GIB2026000000222' });
+    expect(created.status).toBe(303);
+    const loc = created.headers.get('Location') ?? '';
+    expect(loc).toMatch(/\/o\/org-1\/invoices\/inv-\d+\?done=invoice_created$/);
+    const invPath = loc.split('?')[0] ?? '';
+
+    // Member sends payment notice; invoice remains "To pay" (issued) with "Payment notified" badge.
+    const notified = await post(`${invPath}/payment-notice`, member, {
+      bank_ref: 'EFT-2026-777888',
+      amount: '12000',
+      value_date: '2026-12-23',
+      note: 'Dekont gonderildi',
+    });
+    expect(notified.status).toBe(303);
+    expect(notified.headers.get('Location')).toBe(`${invPath}?done=payment_notified`);
+
+    const detailHtml = await (
+      await request(`${invPath}?done=payment_notified`, { headers: { Cookie: member } })
+    ).text();
+    expect(detailHtml).toContain('EFT-2026-777888');
+    expect(detailHtml).toContain('Payment notified');
+    expect(detailHtml).toContain('To pay');
+  });
 });

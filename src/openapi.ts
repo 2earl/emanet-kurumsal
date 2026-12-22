@@ -6,7 +6,7 @@
  * `test/openapi.test.ts` fails when a route in src/api.ts is missing here, or the other way round.
  */
 
-export const API_VERSION = '1.5.0';
+export const API_VERSION = '1.6.0';
 
 type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
 type Schema = { [key: string]: Json };
@@ -224,6 +224,66 @@ export const ERRORS: {
     tr: 'case_ids 1 ile 1000 arasında dosya kimliği içeren bir listedir.',
   },
   {
+    code: 'nothing_to_invoice',
+    status: 422,
+    en: 'There are no delivered, uninvoiced cases matching your request.',
+    tr: 'İsteğinizle eşleşen, yediemine teslim edilmiş ve faturalanmamış dosya yok.',
+  },
+  {
+    code: 'invalid_invoice_number',
+    status: 422,
+    en: 'The e-invoice number must be 3 to 32 ASCII letters, digits or dashes.',
+    tr: 'e-Fatura numarası 3 ile 32 arasında harf, rakam veya tire içermelidir.',
+  },
+  {
+    code: 'duplicate_invoice_number',
+    status: 409,
+    en: 'Another invoice already carries this e-invoice number.',
+    tr: 'Bu e-Fatura numarası başka bir faturada zaten kayıtlı.',
+  },
+  {
+    code: 'invoice_already_paid',
+    status: 409,
+    en: 'This invoice is already marked Paid.',
+    tr: 'Bu fatura zaten Ödendi olarak işaretlendi.',
+  },
+  {
+    code: 'invoice_not_open',
+    status: 409,
+    en: 'Only open (issued) invoices can be updated.',
+    tr: 'Yalnızca açık (kesilmiş) faturalar güncellenebilir.',
+  },
+  {
+    code: 'invoice_not_delivered',
+    status: 409,
+    en: 'Payment notices can only be submitted for invoices whose vehicles are closed in custody (delivered).',
+    tr: 'Ödeme bildirimi yalnızca araçları yediemine teslim edilmiş faturalar için gönderilebilir.',
+  },
+  {
+    code: 'invalid_bank_ref',
+    status: 422,
+    en: 'bank_ref is required (3 to 100 characters).',
+    tr: 'bank_ref zorunludur (3 ile 100 karakter arası).',
+  },
+  {
+    code: 'invalid_amount',
+    status: 422,
+    en: 'amount_kurus must be a positive whole number in kuruş.',
+    tr: 'amount_kurus kuruş cinsinden pozitif bir tam sayı olmalıdır.',
+  },
+  {
+    code: 'invalid_value_date',
+    status: 422,
+    en: 'value_date must be a calendar date as YYYY-MM-DD.',
+    tr: 'value_date YYYY-AA-GG biçiminde bir tarih olmalıdır.',
+  },
+  {
+    code: 'invalid_note',
+    status: 422,
+    en: 'note must be at most 300 characters.',
+    tr: 'note en fazla 300 karakter olabilir.',
+  },
+  {
     code: 'rate_limited',
     status: 429,
     en: 'Too many requests. Wait for the Retry-After header (60 seconds).',
@@ -345,6 +405,17 @@ export const EVENT_EXAMPLES = {
     type: 'invoice.issued',
     created_at: 1796400000,
     data: { invoice_id: 'a4b3c2d1-0e9f-4a8b-9c7d-6e5f4a3b2c10', total_kurus: 1200000 },
+  },
+  'invoice.paid': {
+    id: '7e6d5c4b-3a29-4f1e-8d7c-6b5a4f3e2d10',
+    type: 'invoice.paid',
+    created_at: 1796500000,
+    data: {
+      invoice_id: 'a4b3c2d1-0e9f-4a8b-9c7d-6e5f4a3b2c10',
+      number: 'EMA2026000000012',
+      paid_kurus: 1200000,
+      bank_ref: 'EFT-2026-001234',
+    },
   },
 } as const;
 
@@ -747,11 +818,80 @@ function build(origin: string, loginOrigin: string): Schema {
           tags: ['Invoices'],
           operationId: 'listInvoices',
           summary: 'List invoices',
-          description: 'Your invoices, newest first (at most 500). Needs `emanet:invoices.read`.',
+          description:
+            'Your invoices, newest first (at most 500). Pass `status=unpaid` to list only open invoices waiting for payment. Needs `emanet:invoices.read`.',
+          parameters: [
+            {
+              name: 'status',
+              in: 'query',
+              schema: { type: 'string', enum: ['unpaid', 'issued', 'paid', 'cancelled'] },
+              description:
+                'Filter by invoice status. `unpaid` returns open (`issued`) invoices not yet marked paid by Emanet Merkez.',
+            },
+          ],
           responses: {
             '200': {
               description: 'The invoices.',
               content: jsonBody({ type: 'array', items: ref('Invoice') }),
+            },
+            '400': errorResponse('The status filter is invalid.', ['invalid_status']),
+            ...common,
+          },
+        },
+        post: {
+          tags: ['Invoices'],
+          operationId: 'createInvoice',
+          summary: 'Create an invoice for delivered vehicles',
+          description:
+            'Creates an invoice for your delivered (in-custody) vehicles that have not been invoiced yet, optionally recording the e-Fatura number immediately. Emanet Merkez is notified automatically. Only Emanet Merkez marks an invoice Paid. Needs `emanet:cases.write`.',
+          requestBody: {
+            required: false,
+            content: jsonBody(
+              {
+                type: 'object',
+                properties: {
+                  number: {
+                    type: 'string',
+                    description: 'Optional e-Fatura number (3–32 ASCII letters, digits or dashes).',
+                  },
+                  uuid: { type: 'string', description: 'Optional e-Fatura ETTN UUID.' },
+                  case_ids: {
+                    type: 'array',
+                    items: { type: 'string', format: 'uuid' },
+                    description:
+                      'Optional subset of delivered, uninvoiced case IDs. Leave out to invoice all delivered uninvoiced cases.',
+                  },
+                },
+              },
+              { number: 'GIB2026000000012' },
+            ),
+          },
+          responses: {
+            '201': {
+              description: 'The created invoice.',
+              content: jsonBody(ref('InvoiceCreated')),
+            },
+            '400': errorResponse('The body isn’t a JSON object.', ['invalid_json']),
+            ...common,
+            '409': errorResponse('Duplicate e-Fatura number.', ['duplicate_invoice_number']),
+            '422': errorResponse('Nothing to invoice or invalid e-Fatura number.', [
+              'nothing_to_invoice',
+              'invalid_invoice_number',
+            ]),
+          },
+        },
+      },
+      '/invoices/uninvoiced': {
+        get: {
+          tags: ['Invoices'],
+          operationId: 'listUninvoicedCases',
+          summary: 'List delivered vehicles waiting to be invoiced',
+          description:
+            'Delivered (in-custody) cases that have not been placed on an invoice yet. Needs `emanet:invoices.read`.',
+          responses: {
+            '200': {
+              description: 'Delivered uninvoiced cases and their net total.',
+              content: jsonBody(ref('UninvoicedCases')),
             },
             ...common,
           },
@@ -779,6 +919,134 @@ function build(origin: string, loginOrigin: string): Schema {
             },
             ...common,
             '404': errorResponse('No such invoice.', ['not_found']),
+          },
+        },
+      },
+      '/invoices/{id}/number': {
+        post: {
+          tags: ['Invoices'],
+          operationId: 'setInvoiceNumber',
+          summary: 'Set or update an invoice’s e-Fatura number',
+          description:
+            'Records or updates the e-Fatura number on one of your open invoices. Needs `emanet:cases.write`.',
+          parameters: [
+            {
+              name: 'id',
+              in: 'path',
+              required: true,
+              description: 'The invoice’s ID.',
+              schema: { type: 'string', format: 'uuid' },
+            },
+          ],
+          requestBody: {
+            required: true,
+            content: jsonBody(
+              {
+                type: 'object',
+                required: ['number'],
+                properties: {
+                  number: { type: 'string', description: 'The e-Fatura number.' },
+                  uuid: { type: 'string', description: 'Optional e-Fatura ETTN UUID.' },
+                },
+              },
+              { number: 'GIB2026000000012' },
+            ),
+          },
+          responses: {
+            '200': {
+              description: 'The recorded e-Fatura number.',
+              content: jsonBody(
+                {
+                  type: 'object',
+                  required: ['id', 'number'],
+                  properties: {
+                    id: { type: 'string', format: 'uuid' },
+                    number: { type: 'string' },
+                  },
+                },
+                { id: 'a4b3c2d1-0e9f-4a8b-9c7d-6e5f4a3b2c10', number: 'GIB2026000000012' },
+              ),
+            },
+            '400': errorResponse('The body isn’t `{ "number": "…" }`.', ['invalid_json']),
+            ...common,
+            '404': errorResponse('No such invoice.', ['not_found']),
+            '409': errorResponse('Invoice is not open or number already used.', [
+              'invoice_not_open',
+              'duplicate_invoice_number',
+            ]),
+            '422': errorResponse('Invalid e-Fatura number.', ['invalid_invoice_number']),
+          },
+        },
+      },
+      '/invoices/{id}/payment-notice': {
+        post: {
+          tags: ['Invoices'],
+          operationId: 'notifyInvoicePayment',
+          summary: 'Inform Emanet that an invoice has been paid',
+          description:
+            'Sends a bank payment notice to Emanet Merkez for an open invoice whose vehicles are closed in custody (delivered). The invoice stays `issued` until Emanet Merkez verifies the bank receipt and marks it `paid` (which triggers an email and an `invoice.paid` webhook). Needs `emanet:cases.write`.',
+          parameters: [
+            {
+              name: 'id',
+              in: 'path',
+              required: true,
+              description: 'The invoice’s ID.',
+              schema: { type: 'string', format: 'uuid' },
+            },
+          ],
+          requestBody: {
+            required: true,
+            content: jsonBody(
+              {
+                type: 'object',
+                required: ['bank_ref'],
+                properties: {
+                  bank_ref: {
+                    type: 'string',
+                    minLength: 3,
+                    maxLength: 100,
+                    description: 'Your bank transfer / EFT / Havale reference.',
+                  },
+                  amount_kurus: kurus('Optional amount sent; defaults to remaining balance.'),
+                  value_date: {
+                    type: 'string',
+                    format: 'date',
+                    description: 'Optional payment date as YYYY-MM-DD.',
+                  },
+                  note: {
+                    type: 'string',
+                    maxLength: 300,
+                    description: 'Optional transfer note for Emanet accounting.',
+                  },
+                },
+              },
+              {
+                bank_ref: 'EFT-2026-001234',
+                amount_kurus: 1200000,
+                value_date: '2026-12-23',
+                note: 'Havale gönderildi',
+              },
+            ),
+          },
+          responses: {
+            '200': {
+              description: 'Payment notice recorded; invoice awaits Emanet Merkez verification.',
+              content: jsonBody(ref('PaymentNotice')),
+            },
+            '400': errorResponse('The body isn’t `{ "bank_ref": "…" }`.', ['invalid_json']),
+            ...common,
+            '404': errorResponse('No such invoice.', ['not_found']),
+            '409': errorResponse('Invoice is already paid, not open, or not delivered.', [
+              'invoice_already_paid',
+              'invoice_not_open',
+              'invoice_not_delivered',
+            ]),
+            '422': errorResponse('Invalid payment notice field.', [
+              'invalid_bank_ref',
+              'invalid_amount',
+              'invalid_value_date',
+              'invalid_note',
+            ]),
           },
         },
       },
@@ -1169,6 +1437,85 @@ function build(origin: string, loginOrigin: string): Schema {
             paid_kurus: kurus('What Emanet has received.'),
             status: { type: 'string', enum: ['issued', 'paid', 'cancelled'] },
             cases: { type: 'integer', description: 'How many delivered cases it covers.' },
+            payment_notice_at: {
+              ...unix('When your organization informed Emanet of payment, if sent.'),
+              type: ['integer', 'null'],
+            },
+            payment_notice_ref: { type: ['string', 'null'] },
+            payment_notice_amount_kurus: { type: ['integer', 'null'] },
+            payment_notice_value_date: { type: ['string', 'null'], format: 'date' },
+            payment_notice_note: { type: ['string', 'null'] },
+          },
+        },
+        UninvoicedCases: {
+          type: 'object',
+          required: ['count', 'net_kurus', 'cases'],
+          properties: {
+            count: { type: 'integer' },
+            net_kurus: kurus('Net total of delivered cases not yet invoiced.'),
+            cases: {
+              type: 'array',
+              items: {
+                type: 'object',
+                required: ['case_id', 'external_ref', 'plate', 'delivered_at', 'fee_kurus'],
+                properties: {
+                  case_id: { type: 'string', format: 'uuid' },
+                  external_ref: { type: 'string' },
+                  plate: { type: ['string', 'null'] },
+                  delivered_at: { type: ['integer', 'null'], format: 'int64' },
+                  fee_kurus: { type: 'integer' },
+                },
+              },
+            },
+          },
+        },
+        InvoiceCreated: {
+          type: 'object',
+          required: [
+            'id',
+            'number',
+            'net_kurus',
+            'kdv_kurus',
+            'kdv_withholding_tenths',
+            'kdv_withheld_kurus',
+            'total_kurus',
+            'cases',
+          ],
+          properties: {
+            id: { type: 'string', format: 'uuid' },
+            number: { type: ['string', 'null'] },
+            net_kurus: kurus('Before VAT.'),
+            kdv_kurus: kurus('VAT (KDV).'),
+            kdv_withholding_tenths: { type: 'integer' },
+            kdv_withheld_kurus: kurus('Withheld VAT.'),
+            total_kurus: kurus('Total payable to Emanet.'),
+            cases: { type: 'array', items: { type: 'string', format: 'uuid' } },
+          },
+        },
+        PaymentNotice: {
+          type: 'object',
+          required: [
+            'id',
+            'status',
+            'payment_notice_at',
+            'payment_notice_ref',
+            'payment_notice_amount_kurus',
+            'payment_notice_value_date',
+            'payment_notice_note',
+          ],
+          properties: {
+            id: { type: 'string', format: 'uuid' },
+            status: {
+              type: 'string',
+              enum: ['issued'],
+              description:
+                'Always remains `issued` after a notice; only Emanet Merkez marks an invoice `paid`.',
+            },
+            payment_notice_at: unix('When the notice was recorded.'),
+            payment_notice_ref: { type: 'string' },
+            payment_notice_amount_kurus: { type: 'integer' },
+            payment_notice_value_date: { type: ['string', 'null'], format: 'date' },
+            payment_notice_note: { type: ['string', 'null'] },
           },
         },
         InvoiceWithLines: {
@@ -1214,6 +1561,7 @@ const WEBHOOK_SUMMARY: Record<keyof typeof EVENT_EXAMPLES, string> = {
   'case.expired': 'A case expired',
   'case.rejected': 'A case’s vehicle identity was rejected',
   'invoice.issued': 'An invoice was issued',
+  'invoice.paid': 'An invoice was confirmed paid by Emanet Merkez',
 };
 
 // ---- YAML ----------------------------------------------------------------------------------------

@@ -261,8 +261,11 @@ const cases = new Map();
 let destroyed = [];
 const mailRefused = new Set();
 const viewed = [];
-const INVOICE = { id: 'inv-1', number: 'EMN2026000000001', issued_at: Math.floor(Date.now() / 1000) - 86400, net_kurus: 1000000,
-  kdv_kurus: 200000, total_kurus: 1200000, paid_kurus: 0, status: 'issued', cases: 1 };
+const INVOICE_SEED = () => ({ id: 'inv-1', number: 'EMN2026000000001', issued_at: Math.floor(Date.now() / 1000) - 86400, net_kurus: 1000000,
+  kdv_kurus: 200000, total_kurus: 1200000, paid_kurus: 0, status: 'issued', cases: 1,
+  created_by: 'staff-1', payment_notice_at: null, payment_notice_ref: null,
+  payment_notice_amount_kurus: null, payment_notice_value_date: null, payment_notice_note: null });
+let invoiceListStore = [INVOICE_SEED()];
 const events = [];
 const integrations = [];
 const ok = (value) => ({ ok: true, value });
@@ -362,7 +365,7 @@ export class PartnerApi extends WorkerEntrypoint {
     events.push({ orgId, id, type, data, created_at, cursor: created_at + '.' + id });
     return id;
   }
-  async testReset() { cases.clear(); events.length = 0; integrations.length = 0; tickets.clear(); destroyed = []; }
+  async testReset() { cases.clear(); events.length = 0; integrations.length = 0; tickets.clear(); destroyed = []; invoiceListStore = [INVOICE_SEED()]; }
 
   // Timelines, custody documents, invoices and the report.
   async testDeliver(orgId, caseId) {
@@ -389,13 +392,75 @@ export class PartnerApi extends WorkerEntrypoint {
     return fail('not_found');
   }
   async testViewed() { return viewed; }
-  async invoices(orgId) {
+  async invoices(orgId, status = null) {
     if (!PARTNERS[orgId]) return fail('not_a_partner');
-    return ok(orgId === 'org-1' ? [INVOICE] : []);
+    if (orgId !== 'org-1') return ok([]);
+    const want = status === 'unpaid' ? 'issued' : status;
+    return ok(want ? invoiceListStore.filter((i) => i.status === want) : [...invoiceListStore]);
   }
   async invoice(orgId, id) {
-    if (orgId !== 'org-1' || id !== INVOICE.id) return fail('not_found');
-    return ok({ ...INVOICE, lines: [{ case_id: 'c-x', external_ref: 'K-9', plate: '34ABC123', delivered_at: now() - 86400, net_kurus: 1000000, kdv_kurus: 200000 }] });
+    if (orgId !== 'org-1') return fail('not_found');
+    const found = invoiceListStore.find((i) => i.id === id);
+    if (!found) return fail('not_found');
+    return ok({ ...found, lines: [{ case_id: 'c-x', external_ref: 'K-9', plate: '34ABC123', delivered_at: now() - 86400, net_kurus: found.net_kurus, kdv_kurus: found.kdv_kurus }] });
+  }
+  async uninvoiced(orgId) {
+    if (!PARTNERS[orgId]) return fail('not_a_partner');
+    const delivered = [...cases.values()].filter((c) => c.orgId === orgId && c.status === 'delivered' && !c.invoiced);
+    return ok({
+      count: delivered.length,
+      net_kurus: delivered.reduce((s, c) => s + c.fee_kurus, 0),
+      cases: delivered.map((c) => ({ case_id: c.id, external_ref: c.external_ref, plate: c.vehicle.plate, delivered_at: c.delivered_at, fee_kurus: c.fee_kurus })),
+    });
+  }
+  async createInvoice(orgId, actor, input = {}) {
+    if (!PARTNERS[orgId]) return fail('not_a_partner');
+    if (PARTNERS[orgId].status !== 'active') return fail('partner_not_active');
+    const num = input?.number ? input.number.trim().toUpperCase() : null;
+    if (num !== null && !/^[A-Z0-9-]{3,32}$/.test(num)) return fail('invalid_invoice_number');
+    if (num !== null && invoiceListStore.some((i) => i.number === num)) return fail('duplicate_invoice_number');
+    const delivered = [...cases.values()].filter((c) => c.orgId === orgId && c.status === 'delivered' && !c.invoiced
+      && (!input?.case_ids?.length || input.case_ids.includes(c.id)));
+    if (delivered.length === 0) return fail('nothing_to_invoice');
+    for (const c of delivered) c.invoiced = true;
+    const net = delivered.reduce((s, c) => s + c.fee_kurus, 0);
+    const kdv = Math.round(net * 0.2);
+    const total = net + kdv;
+    const created = { id: 'inv-' + String(invoiceListStore.length + 1), number: num, issued_at: now(), net_kurus: net, kdv_kurus: kdv,
+      total_kurus: total, paid_kurus: 0, status: 'issued', cases: delivered.length, created_by: 'partner:' + actor,
+      payment_notice_at: null, payment_notice_ref: null, payment_notice_amount_kurus: null, payment_notice_value_date: null, payment_notice_note: null };
+    invoiceListStore.unshift(created);
+    return ok({ id: created.id, number: num, net_kurus: net, kdv_kurus: kdv, kdv_withholding_tenths: 0, kdv_withheld_kurus: 0, total_kurus: total, cases: delivered.map((c) => c.id) });
+  }
+  async setInvoiceNumber(orgId, actor, id, input) {
+    if (orgId !== 'org-1') return fail('not_found');
+    const found = invoiceListStore.find((i) => i.id === id);
+    if (!found) return fail('not_found');
+    if (found.status !== 'issued') return fail('invoice_not_open');
+    const num = (input?.number ?? '').trim().toUpperCase();
+    if (!/^[A-Z0-9-]{3,32}$/.test(num)) return fail('invalid_invoice_number');
+    if (invoiceListStore.some((i) => i.id !== id && i.number === num)) return fail('duplicate_invoice_number');
+    found.number = num;
+    return ok(null);
+  }
+  async notifyInvoicePayment(orgId, actor, id, input) {
+    if (orgId !== 'org-1') return fail('not_found');
+    const found = invoiceListStore.find((i) => i.id === id);
+    if (!found) return fail('not_found');
+    if (found.status === 'paid') return fail('invoice_already_paid');
+    if (found.status !== 'issued') return fail('invoice_not_open');
+    const bankRef = (input?.bank_ref ?? '').trim();
+    if (bankRef.length < 3 || bankRef.length > 100) return fail('invalid_bank_ref');
+    const amount = input?.amount_kurus ?? (found.total_kurus - found.paid_kurus);
+    if (!Number.isInteger(amount) || amount <= 0) return fail('invalid_amount');
+    if (input?.value_date && !/^\\d{4}-\\d{2}-\\d{2}$/.test(input.value_date)) return fail('invalid_value_date');
+    found.payment_notice_at = now();
+    found.payment_notice_ref = bankRef;
+    found.payment_notice_amount_kurus = amount;
+    found.payment_notice_value_date = input?.value_date ?? null;
+    found.payment_notice_note = input?.note ?? null;
+    return ok({ id: found.id, status: 'issued', payment_notice_at: found.payment_notice_at, payment_notice_ref: bankRef,
+      payment_notice_amount_kurus: amount, payment_notice_value_date: found.payment_notice_value_date, payment_notice_note: found.payment_notice_note });
   }
   async openTicket(orgId, userId, input) {
     if (!PARTNERS[orgId]) return fail('not_a_partner');

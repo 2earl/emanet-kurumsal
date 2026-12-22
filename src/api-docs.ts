@@ -416,10 +416,19 @@ const ENDPOINTS: Endpoint[] = [
     scope: 'emanet:invoices.read',
     title: { en: 'List invoices', tr: 'Faturaları listele' },
     text: {
-      en: 'Your invoices, newest first (at most 500).',
-      tr: 'Faturalarınız, en yeni başta (en fazla 500).',
+      en: 'Your invoices, newest first (at most 500). Pass <code>?status=unpaid</code> to see only open invoices awaiting payment.',
+      tr: 'Faturalarınız, en yeni başta (en fazla 500). Yalnızca ödenmemiş faturaları görmek için <code>?status=unpaid</code> gönderin.',
     },
-    params: [],
+    params: [
+      {
+        name: 'status',
+        where: 'query',
+        type: '"unpaid" | "issued" | "paid" | "cancelled"',
+        required: false,
+        en: 'Filter by invoice status. unpaid lists open invoices.',
+        tr: 'Fatura durumuna göre filtrele. unpaid açık faturaları listeler.',
+      },
+    ],
     response: json([
       {
         id: 'a4b3c2d1-0e9f-4a8b-9c7d-6e5f4a3b2c10',
@@ -431,8 +440,86 @@ const ENDPOINTS: Endpoint[] = [
         paid_kurus: 0,
         status: 'issued',
         cases: 1,
+        payment_notice_at: null,
+        payment_notice_ref: null,
       },
     ]),
+  },
+  {
+    id: 'list-uninvoiced',
+    method: 'GET',
+    path: '/invoices/uninvoiced',
+    scope: 'emanet:invoices.read',
+    title: {
+      en: 'List uninvoiced delivered vehicles',
+      tr: 'Faturalanmamış yediemin araçlarını listele',
+    },
+    text: {
+      en: 'Delivered (in-custody) vehicles that are not on an invoice yet.',
+      tr: 'Yediemine teslim edilmiş ancak henüz faturaya bağlanmamış araçlar.',
+    },
+    params: [],
+    response: json({
+      count: 1,
+      net_kurus: 1000000,
+      cases: [
+        {
+          case_id: CASE_VIEW_EXAMPLE.id,
+          external_ref: 'K-2026-0001',
+          plate: '34ABC123',
+          delivered_at: 1796150000,
+          fee_kurus: 1000000,
+        },
+      ],
+    }),
+  },
+  {
+    id: 'create-invoice',
+    method: 'POST',
+    path: '/invoices',
+    scope: 'emanet:cases.write',
+    title: { en: 'Create an invoice', tr: 'Fatura oluştur' },
+    text: {
+      en: 'Creates an invoice for delivered (in-custody) vehicles, optionally with your e-Fatura number. Emanet Merkez is notified automatically; only Emanet Merkez marks an invoice Paid.',
+      tr: 'Yediemine teslim edilmiş araçlar için isteğe bağlı e-Fatura numarasıyla fatura oluşturur. Emanet Merkez’e otomatik bildirim gider; faturayı yalnızca Emanet Merkez Ödendi olarak işaretler.',
+    },
+    params: [
+      {
+        name: 'number',
+        where: 'body',
+        type: 'string',
+        required: false,
+        en: 'Optional e-Fatura number (3–32 ASCII letters, digits or dashes).',
+        tr: 'İsteğe bağlı e-Fatura numarası (3–32 harf, rakam veya tire).',
+      },
+      {
+        name: 'uuid',
+        where: 'body',
+        type: 'string',
+        required: false,
+        en: 'Optional e-Fatura ETTN UUID.',
+        tr: 'İsteğe bağlı e-Fatura ETTN UUID.',
+      },
+      {
+        name: 'case_ids',
+        where: 'body',
+        type: 'uuid[]',
+        required: false,
+        en: 'Optional subset of delivered case IDs. Leave out to invoice all delivered uninvoiced vehicles.',
+        tr: 'İsteğe bağlı teslim edilmiş dosya kimlikleri. Boş bırakılırsa faturalanmamış tüm teslim araçlar alınır.',
+      },
+    ],
+    request: json({ number: 'GIB2026000000012' }),
+    response: json({
+      id: 'a4b3c2d1-0e9f-4a8b-9c7d-6e5f4a3b2c10',
+      number: 'GIB2026000000012',
+      net_kurus: 1000000,
+      kdv_kurus: 200000,
+      kdv_withholding_tenths: 0,
+      kdv_withheld_kurus: 0,
+      total_kurus: 1200000,
+      cases: [CASE_VIEW_EXAMPLE.id],
+    }),
   },
   {
     id: 'get-invoice',
@@ -474,6 +561,116 @@ const ENDPOINTS: Endpoint[] = [
           kdv_kurus: 200000,
         },
       ],
+    }),
+  },
+  {
+    id: 'set-invoice-number',
+    method: 'POST',
+    path: '/invoices/{id}/number',
+    scope: 'emanet:cases.write',
+    title: { en: 'Record e-Fatura number', tr: 'e-Fatura numarasını kaydet' },
+    text: {
+      en: 'Sets or updates the e-Fatura number on an open invoice.',
+      tr: 'Açık bir faturanın e-Fatura numarasını kaydeder veya günceller.',
+    },
+    params: [
+      {
+        name: 'id',
+        where: 'path',
+        type: 'uuid',
+        required: true,
+        en: 'The invoice’s ID.',
+        tr: 'Faturanın kimliği.',
+      },
+      {
+        name: 'number',
+        where: 'body',
+        type: 'string',
+        required: true,
+        en: 'The e-Fatura number (3–32 ASCII letters, digits or dashes).',
+        tr: 'e-Fatura numarası (3–32 harf, rakam veya tire).',
+      },
+      {
+        name: 'uuid',
+        where: 'body',
+        type: 'string',
+        required: false,
+        en: 'Optional e-Fatura ETTN UUID.',
+        tr: 'İsteğe bağlı e-Fatura ETTN UUID.',
+      },
+    ],
+    request: json({ number: 'GIB2026000000012' }),
+    response: json({
+      id: 'a4b3c2d1-0e9f-4a8b-9c7d-6e5f4a3b2c10',
+      number: 'GIB2026000000012',
+    }),
+  },
+  {
+    id: 'notify-invoice-payment',
+    method: 'POST',
+    path: '/invoices/{id}/payment-notice',
+    scope: 'emanet:cases.write',
+    title: { en: 'Inform Emanet of invoice payment', tr: 'Fatura ödeme bildirimi gönder' },
+    text: {
+      en: 'Notifies Emanet Merkez that you have paid an open invoice whose vehicles are closed in custody (delivered). The invoice stays <code>issued</code> until Emanet Merkez confirms the bank receipt and marks it <code>paid</code>.',
+      tr: 'Yedieminde kapanmış (teslim edilmiş) araçlara ait açık bir faturanın ödendiğini Emanet Merkez’e bildirir. Emanet Merkez banka hareketini doğrulayıp <code>paid</code> olarak işaretleyene kadar fatura <code>issued</code> durumunda kalır.',
+    },
+    params: [
+      {
+        name: 'id',
+        where: 'path',
+        type: 'uuid',
+        required: true,
+        en: 'The invoice’s ID.',
+        tr: 'Faturanın kimliği.',
+      },
+      {
+        name: 'bank_ref',
+        where: 'body',
+        type: 'string 3–100',
+        required: true,
+        en: 'Your bank transfer / EFT / Havale reference.',
+        tr: 'Banka havale / EFT / dekont referansınız.',
+      },
+      {
+        name: 'amount_kurus',
+        where: 'body',
+        type: 'integer',
+        required: false,
+        en: 'Amount sent in kuruş; defaults to remaining balance.',
+        tr: 'Gönderilen tutar (kuruş); boş bırakılırsa kalan tutar alınır.',
+      },
+      {
+        name: 'value_date',
+        where: 'body',
+        type: 'YYYY-MM-DD',
+        required: false,
+        en: 'Payment date.',
+        tr: 'Ödeme tarihi.',
+      },
+      {
+        name: 'note',
+        where: 'body',
+        type: 'string ≤ 300',
+        required: false,
+        en: 'Optional transfer note.',
+        tr: 'İsteğe bağlı açıklama.',
+      },
+    ],
+    request: json({
+      bank_ref: 'EFT-2026-001234',
+      amount_kurus: 1200000,
+      value_date: '2026-12-23',
+      note: 'Havale gönderildi',
+    }),
+    response: json({
+      id: 'a4b3c2d1-0e9f-4a8b-9c7d-6e5f4a3b2c10',
+      status: 'issued',
+      payment_notice_at: 1796450000,
+      payment_notice_ref: 'EFT-2026-001234',
+      payment_notice_amount_kurus: 1200000,
+      payment_notice_value_date: '2026-12-23',
+      payment_notice_note: 'Havale gönderildi',
     }),
   },
 ];
@@ -768,6 +965,7 @@ const { access_token } = await res.json();`,
       <tr><td><code>case.expired</code></td><td>${T('The case wasn’t confirmed in time.', 'Dosya zamanında onaylanmadı.')}</td><td><code>case_id</code>, <code>external_ref</code></td></tr>
       <tr><td><code>case.rejected</code></td><td>${T('Emanet couldn’t accept the vehicle’s identity; the case is withdrawn.', 'Emanet aracın kimliğini kabul edemedi; dosya geri çekildi.')}</td><td><code>case_id</code>, <code>external_ref</code>, <code>reason</code></td></tr>
       <tr><td><code>invoice.issued</code></td><td>${T('An invoice was issued to you.', 'Adınıza fatura kesildi.')}</td><td><code>invoice_id</code>, <code>total_kurus</code></td></tr>
+      <tr><td><code>invoice.paid</code></td><td>${T('Emanet Merkez verified your bank payment and marked the invoice Paid.', 'Emanet Merkez banka ödemenizi doğruladı ve faturayı Ödendi olarak işaretledi.')}</td><td><code>invoice_id</code>, <code>number</code>, <code>paid_kurus</code>, <code>bank_ref</code></td></tr>
     </tbody></table>
     ${pre(
       `POST /your/endpoint HTTP/1.1
@@ -813,6 +1011,7 @@ ${JSON.stringify(EVENT_EXAMPLES['case.delivered'])}`,
   <section id="changelog">
     <h2>${T('Changelog', 'Değişiklik günlüğü')}</h2>
     <table><thead><tr><th>${T('Version', 'Sürüm')}</th><th>${T('Date', 'Tarih')}</th><th>${T('Change', 'Değişiklik')}</th></tr></thead><tbody>
+      <tr><td>1.6.0</td><td>2026-12-23</td><td>${T('Filter unpaid invoices (<code>GET /invoices?status=unpaid</code>), inspect delivered uninvoiced vehicles (<code>GET /invoices/uninvoiced</code>), create invoices with an optional e-Fatura number (<code>POST /invoices</code>, <code>POST /invoices/{id}/number</code>), notify Emanet of payment (<code>POST /invoices/{id}/payment-notice</code>), and subscribe to <code>invoice.paid</code>.', 'Ödenmemiş faturaları filtreleme (<code>GET /invoices?status=unpaid</code>), faturalanmamış teslim araçları listeleme (<code>GET /invoices/uninvoiced</code>), isteğe bağlı e-Fatura numarasıyla fatura oluşturma (<code>POST /invoices</code>, <code>POST /invoices/{id}/number</code>), ödeme bildirimi (<code>POST /invoices/{id}/payment-notice</code>) ve <code>invoice.paid</code> olayı eklendi.')}</td></tr>
       <tr><td>1.4.0</td><td>2026-11-28</td><td>${T('A webhook’s secret can be replaced from Kurumsal; for 24 hours both secrets sign (two <code>v1</code> values). A <code>webhook.test</code> event checks an address and its signature check.', 'Webhook’un gizli anahtarı Kurumsal’dan yenilenebilir; 24 saat boyunca iki anahtar da imzalar (iki <code>v1</code> değeri). <code>webhook.test</code> olayı adresi ve imza kontrolünü dener.')}</td></tr>
       <tr><td>1.3.0</td><td>2026-11-28</td><td>${T('A place’s <code>city</code> must be one of Turkey’s 81 provinces and its <code>district</code> a district of that province; any spelling or the plate code is accepted and the official name is stored and returned. Otherwise <code>invalid_place</code> with detail <code>city</code> or <code>district</code>.', 'Bir yerin <code>city</code> alanı Türkiye’nin 81 ilinden biri, <code>district</code> alanı o ilin bir ilçesi olmalıdır; her yazım ya da plaka kodu kabul edilir, resmî ad saklanır ve döndürülür. Aksi hâlde detail <code>city</code> ya da <code>district</code> olan <code>invalid_place</code>.')}</td></tr>
       <tr><td>1.2.0</td><td>2026-11-28</td><td>${T('OpenAPI 3.1 document published. The number of webhooks per organization and the failures after which one is switched off are now set by Emanet per deployment.', 'OpenAPI 3.1 belgesi yayımlandı. Kurum başına webhook sayısı ve webhook’un kaç hatadan sonra kapatılacağı artık Emanet tarafından ayarlanıyor.')}</td></tr>
