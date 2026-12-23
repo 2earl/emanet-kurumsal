@@ -1147,6 +1147,7 @@ export function createApp(now: () => number) {
       invoiceDetail(nav(c), result.value, {
         canWrite: may(c, 'emanet:cases.write'),
         now: c.get('now'),
+        buyer: org(c).partner.legalName,
         done: doneCode || null,
         error: INVOICE_ERROR[errCode] ?? null,
       }),

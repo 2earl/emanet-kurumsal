@@ -1,0 +1,259 @@
+/*
+ * An invoice on paper (src/invoice-print.ts). Loaded with media="print" by the invoice page only,
+ * because @page applies to the whole page it is loaded in.
+ *
+ * The paper's margin is zero so the browser has no room for its own address and date lines; the
+ * margins people see are the repeated head and foot of table.sheet and the padding of its cells.
+ */
+@page {
+  size: A4;
+  margin: 0;
+}
+
+:root {
+  color-scheme: light;
+}
+
+html,
+body.shell {
+  display: block;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  background: #fff;
+}
+
+body.shell > :not(.print-sheet) {
+  display: none !important;
+}
+
+.print-sheet {
+  display: block;
+  color: #1c1b1f;
+  font-family: var(--body);
+  font-size: 9.5pt;
+  line-height: 1.45;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+
+.print-sheet table {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  border-collapse: collapse;
+  background: none;
+  font-size: inherit;
+}
+
+.print-sheet h1,
+.print-sheet h2,
+.print-sheet p,
+.print-sheet dl,
+.print-sheet dd {
+  margin: 0;
+}
+
+/* The foot stays at the bottom of a one-page invoice (a hair under A4, or a blank page follows). */
+.print-sheet .sheet {
+  height: 296mm;
+}
+
+/* The page's margins. */
+.print-sheet .sheet > * > tr > td {
+  padding: 0 16mm;
+  border: 0;
+  background: none;
+  vertical-align: top;
+}
+
+.print-sheet .sheet > thead > tr > td {
+  height: 15mm;
+}
+
+.print-sheet .sheet > tfoot > tr > td {
+  height: 20mm;
+  vertical-align: bottom;
+}
+
+.print-sheet .sheet-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 8mm;
+  padding: 2.5mm 0 9mm;
+  border-top: 0.25mm solid #d9d8dc;
+  color: #5c5a60;
+  font-size: 7.5pt;
+}
+
+/* Who it is from, what it is. */
+.sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 6mm;
+  border-bottom: 0.6mm solid #f15a24;
+}
+
+.sheet-brand {
+  display: flex;
+  align-items: center;
+  gap: 3mm;
+  font-family: var(--display);
+  font-size: 17pt;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.sheet-brand svg {
+  width: 10mm;
+  height: 10mm;
+}
+
+.sheet-title {
+  text-align: right;
+}
+
+.print-sheet .sheet-title h1 {
+  font-size: 15pt;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.print-sheet .sheet-status {
+  margin-top: 1mm;
+  color: #8a5200;
+  font-weight: 600;
+}
+
+.print-sheet .sheet-status.paid {
+  color: #1a7048;
+}
+
+.print-sheet .sheet-status.cancelled {
+  color: #c8141b;
+}
+
+/* Who it is for, and its number and dates. */
+.sheet-meta {
+  display: grid;
+  grid-template-columns: 1fr 78mm;
+  gap: 10mm;
+  padding: 7mm 0 8mm;
+}
+
+.print-sheet .sheet-meta h2 {
+  color: #5c5a60;
+  font-family: inherit;
+  font-size: 8pt;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+.print-sheet .sheet-buyer {
+  margin-top: 0.5mm;
+  font-size: 12pt;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.sheet-meta dl > div,
+.sheet-totals > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 6mm;
+  padding: 0.7mm 0;
+}
+
+.print-sheet dt {
+  color: #5c5a60;
+  font-weight: 400;
+}
+
+.print-sheet dd {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* The vehicles; the column names repeat on every page. */
+.print-sheet .sheet-lines th,
+.print-sheet .sheet-lines td {
+  padding: 2mm 2.5mm;
+  border: 0;
+  border-bottom: 0.2mm solid #e2e1e5;
+  background: none;
+  text-align: left;
+  vertical-align: top;
+}
+
+.print-sheet .sheet-lines tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.print-sheet .sheet-lines th {
+  border-bottom: 0.35mm solid #1c1b1f;
+  color: #1c1b1f;
+  font-size: 8pt;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.print-sheet .sheet-lines .num {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.print-sheet .sheet-lines tr {
+  break-inside: avoid;
+}
+
+.sheet-plate {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.sheet-ref {
+  overflow-wrap: anywhere;
+}
+
+/* The sums stay together, never split over two pages. */
+.sheet-end {
+  break-inside: avoid;
+  padding-top: 5mm;
+}
+
+.print-sheet .sheet-totals {
+  width: 82mm;
+  margin-left: auto;
+}
+
+.sheet-totals .grand {
+  margin-top: 1.5mm;
+  padding: 2.2mm 0;
+  border-top: 0.35mm solid #1c1b1f;
+  font-size: 12pt;
+  font-weight: 600;
+}
+
+.print-sheet .sheet-totals .grand dt,
+.print-sheet .sheet-totals .left dt {
+  color: inherit;
+  font-weight: 600;
+}
+
+.sheet-totals .left {
+  font-weight: 600;
+}
+
+.sheet-notes {
+  margin-top: 9mm;
+  color: #5c5a60;
+  font-size: 8pt;
+}
+
+.print-sheet .sheet-notes p + p {
+  margin-top: 1.5mm;
+}

@@ -71,6 +71,28 @@ describe('what a partner sees', () => {
     );
   });
 
+  it('prints an invoice as a document of its own, not the page around it', async () => {
+    const auditor = await signIn('auditor-1');
+    const response = await request('/o/org-1/invoices/inv-1', {
+      headers: { Cookie: auditor, 'Accept-Language': 'tr' },
+    });
+    const page = await response.text();
+    // The file name a browser suggests for the PDF.
+    expect(page).toContain('<title>Fatura EMN2026000000001 · Emanet Kurumsal</title>');
+    expect(page).toContain('href="/invoice-print.css" media="print"');
+    const sheet = page.slice(page.indexOf('<div class="print-sheet"'));
+    expect(sheet).toContain('Fatura dökümü');
+    // The registered name, not the organization's short one.
+    expect(sheet).toContain('Test Bankası A.Ş.');
+    expect(sheet).toContain('34 ABC 123');
+    expect(sheet).toContain('₺12.000,00');
+    expect(sheet).toContain('mali belge yerine geçmez');
+    expect(sheet).not.toMatch(/<(a|button|input|form|nav)\b/);
+    // No other page loads the A4 rules.
+    const list = await request('/o/org-1/invoices', { headers: { Cookie: auditor } });
+    expect(await list.text()).not.toContain('invoice-print.css');
+  });
+
   it('downloads invoices and their vehicles as CSV', async () => {
     const auditor = await signIn('auditor-1');
     const list = await request('/o/org-1/invoices.csv', { headers: { Cookie: auditor } });

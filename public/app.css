@@ -2207,7 +2207,12 @@ figure.code pre {
   text-decoration: none;
 }
 
-/* Invoices print as a plain page; staff answers in a support thread are marked. */
+/* The invoice as a document: only on paper (public/invoice-print.css). */
+.print-sheet {
+  display: none;
+}
+
+/* Pages print without the navigation around them; staff answers in a support thread are marked. */
 @media print {
   header,
   nav,
@@ -6469,7 +6474,13 @@ ol.timeline li.tl-updated::before {
 }
 
 @media print {
+  body.shell,
+  .shell .frame {
+    min-height: 0;
+  }
+
   .noprint,
+  .topbar,
   .copy-btn,
   .code-copy,
   .search-kbd,

@@ -371,8 +371,8 @@ export const tr: Catalog = {
       'Mesaja parola ya da API anahtarı yazmayın.',
     'This page lists what is invoiced. The official invoice is the e-invoice (e-Fatura) sent to your accounting. If it has not reached you, ask us.':
       'Bu sayfa faturalanan kalemleri listeler. Resmî fatura, muhasebenize gönderilen e-faturadır (e-Fatura). Size ulaşmadıysa bize sorun.',
-    'To keep a copy, use your browser’s Print and choose Save as PDF.':
-      'Kopyasını saklamak için tarayıcınızın Yazdır seçeneğinde PDF olarak kaydet’i seçin.',
+    'To keep a copy, choose Print, then Save as PDF.':
+      'Kopyasını saklamak için Yazdır’ı, ardından PDF olarak kaydet’i seçin.',
     'What is it about?': 'Konu nedir?',
     'Emanet answered': 'Emanet yanıtladı',
     Solved: 'Çözüldü',
@@ -1053,6 +1053,7 @@ export const tr: Catalog = {
     'Pick the organization you want to work in.': 'Çalışmak istediğiniz kurumu seçin.',
     'Show all cases': 'Tüm dosyaları göster',
     Print: 'Yazdır',
+    'Print or save as PDF': 'Yazdır veya PDF kaydet',
     Cancel: 'Vazgeç',
     'Plate, chassis number and registration details.': 'Plaka, şasi numarası ve ruhsat bilgileri.',
     'Your reference and the active seizure order.': 'Referansınız ve geçerli yakalama şerhi.',

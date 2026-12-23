@@ -945,6 +945,8 @@ const showToast = (() => {
   };
 
   for (const table of document.querySelectorAll('table')) {
+    // The printed document (src/invoice-print.ts) has no controls in it.
+    if (table.closest('.print-sheet')) continue;
     const headRow = table.tHead?.rows[0];
     const tbody = table.tBodies[0];
     if (!headRow || !tbody || tbody.rows.length < 2) continue;
