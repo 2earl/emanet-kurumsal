@@ -20,6 +20,7 @@ export const EVENT_TYPES = [
   'case.expired',
   'case.rejected',
   'invoice.issued',
+  'invoice.paid',
 ] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 

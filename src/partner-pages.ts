@@ -7,13 +7,15 @@ import type {
   CaseDocumentKind,
   InvoiceLine,
   PartnerInvoice,
+  PartnerUninvoiced,
   Report,
   TimelineEvent,
 } from './core';
+import { isoTurkey } from './dates';
 import { fileSize } from './attachments';
 import { card, pageHead, stat, stats } from './dash';
 import { icon, scene } from './icons';
-import { copyBtn, crumbs, data, day, esc, layout, lira, moment, plate, type Nav } from './pages';
+import { copyBtn, crumbs, data, day, esc, L, layout, lira, moment, plate, type Nav } from './pages';
 
 /**
  * A partner's view of what happened (docs/DESIGN.md §5): a case's timeline and custody
@@ -83,11 +85,78 @@ const INVOICE_STATUS: Record<PartnerInvoice['status'], string> = {
   cancelled: 'Cancelled',
 };
 
-export function invoiceList(nav: Nav, invoices: PartnerInvoice[]): string {
+const liraInput = (kurus: number) => (kurus / 100).toFixed(2).replace(/\.00$/, '');
+
+export interface InvoiceListOptions {
+  uninvoiced?: PartnerUninvoiced | null;
+  filter?: 'all' | 'unpaid' | 'notified' | 'paid';
+  canWrite?: boolean;
+  error?: string | null;
+}
+
+export function invoiceList(
+  nav: Nav,
+  invoices: PartnerInvoice[],
+  options: InvoiceListOptions = {},
+): string {
   const org = nav.org;
   if (!org) throw new Error('invoiceList needs an organization');
+  const filter = options.filter ?? 'all';
+  const canWrite = options.canWrite ?? false;
+  const uninvoiced = options.uninvoiced ?? null;
   const open = invoices.filter((i) => i.status === 'issued');
-  const due = open.reduce((sum, i) => sum + i.total_kurus - i.paid_kurus, 0);
+  const notified = open.filter((i) => i.payment_notice_at != null);
+  const paid = invoices.filter((i) => i.status === 'paid');
+  const due = open.reduce((sum, i) => sum + Math.max(0, i.total_kurus - i.paid_kurus), 0);
+  const filtered =
+    filter === 'unpaid'
+      ? open
+      : filter === 'notified'
+        ? notified
+        : filter === 'paid'
+          ? paid
+          : invoices;
+
+  const readyToInvoice =
+    uninvoiced && uninvoiced.count > 0
+      ? card({
+          title: `<span translate="no">${esc(L('Delivered vehicles ready to invoice', 'Faturalandırılmayı bekleyen yediemin araçları'))}</span>`,
+          count: String(uninvoiced.count),
+          body: `<p class="hint" translate="no">${esc(
+            L(
+              'These vehicles reached custody (yediemin) and are not on an invoice yet. You can create an invoice now (optionally with its e-Fatura number) or wait for Emanet to issue it.',
+              'Bu araçlar yediemine teslim edildi ve henüz faturalandırılmadı. İsterseniz e-Fatura numarasıyla şimdi fatura oluşturabilir veya Emanet’in kesmesini bekleyebilirsiniz.',
+            ),
+          )}</p>
+          <div class="table-wrap"><table><thead><tr><th translate="no">${esc(L('Plate', 'Plaka'))}</th><th translate="no">${esc(L('Your reference', 'Referansınız'))}</th><th translate="no">${esc(L('In custody', 'Yediemin tarihi'))}</th><th class="num" translate="no">${esc(L('Fee (net)', 'Ücret (KDV hariç)'))}</th></tr></thead><tbody>${uninvoiced.cases
+            .map(
+              (c) =>
+                `<tr><td><a href="/o/${esc(org.id)}/cases/${esc(c.case_id)}">${c.plate ? plate(c.plate) : '—'}</a></td><td>${data(c.external_ref)}</td><td>${day(c.delivered_at)}</td><td class="num">${lira(c.fee_kurus)}</td></tr>`,
+            )
+            .join('')}</tbody></table></div>
+          ${
+            canWrite
+              ? `<form method="post" action="/o/${esc(org.id)}/invoices" class="invoice-create-form" translate="no">
+                  <label>${esc(L('e-Fatura number (optional)', 'e-Fatura numarası (isteğe bağlı)'))}
+                    <input name="number" maxlength="32" autocomplete="off" translate="no" placeholder="${esc(L('e.g. GIB2026000000001 — or leave blank', 'Örn. GIB2026000000001 — boş bırakılabilir'))}">
+                  </label>
+                  <button type="submit">${icon('plus')}<span>${esc(L('Create invoice', 'Fatura oluştur'))}</span></button>
+                </form>`
+              : ''
+          }`,
+        })
+      : '';
+
+  const tabsHtml =
+    invoices.length > 0
+      ? `<nav class="tabs inv-tabs" aria-label="${esc(L('Filter invoices', 'Faturaları filtrele'))}" translate="no">
+          <a href="/o/${esc(org.id)}/invoices"${filter === 'all' ? ' aria-current="page"' : ''}>${esc(L('All', 'Tümü'))} <span class="count">${String(invoices.length)}</span></a>
+          <a href="/o/${esc(org.id)}/invoices?status=unpaid"${filter === 'unpaid' ? ' aria-current="page"' : ''}>${esc(L('Unpaid', 'Ödenmemiş'))} <span class="count">${String(open.length)}</span></a>
+          <a href="/o/${esc(org.id)}/invoices?status=notified"${filter === 'notified' ? ' aria-current="page"' : ''}>${esc(L('Payment notified', 'Ödeme bildirildi'))} <span class="count">${String(notified.length)}</span></a>
+          <a href="/o/${esc(org.id)}/invoices?status=paid"${filter === 'paid' ? ' aria-current="page"' : ''}>${esc(L('Paid', 'Ödendi'))} <span class="count">${String(paid.length)}</span></a>
+        </nav>`
+      : '';
+
   return layout(
     'Invoices',
     { ...nav, current: 'invoices' },
@@ -100,6 +169,8 @@ export function invoiceList(nav: Nav, invoices: PartnerInvoice[]): string {
           }
         : {}),
     })}
+     ${options.error ? `<p class="error" role="alert" translate="no">${esc(options.error)}</p>` : ''}
+     ${readyToInvoice}
      ${
        invoices.length
          ? `${stats([
@@ -110,12 +181,14 @@ export function invoiceList(nav: Nav, invoices: PartnerInvoice[]): string {
                note: `${String(open.length)} open`,
              }),
              stat({
+               label: `<span translate="no">${esc(L('Awaiting verification', 'Doğrulama bekliyor'))}</span>`,
+               value: String(notified.length),
+               tone: notified.length ? 'info' : 'quiet',
+               note: `<span translate="no">${esc(L('Payment notices sent', 'Ödeme bildirimi gönderilen'))}</span>`,
+             }),
+             stat({
                label: 'Paid',
-               value: lira(
-                 invoices
-                   .filter((i) => i.status === 'paid')
-                   .reduce((sum, i) => sum + i.total_kurus, 0),
-               ),
+               value: lira(paid.reduce((sum, i) => sum + i.total_kurus, 0)),
                tone: 'quiet',
              }),
              stat({
@@ -124,43 +197,171 @@ export function invoiceList(nav: Nav, invoices: PartnerInvoice[]): string {
                tone: 'quiet',
              }),
            ])}
+           ${tabsHtml}
            ${card({
              title: 'All invoices',
-             count: String(invoices.length),
+             count: String(filtered.length),
              flush: true,
-             body: `<div class="table-wrap"><table><thead><tr><th>Issued</th><th>Number</th><th class="num">Vehicles</th><th class="num">Net</th><th class="num">VAT</th><th class="num">Total</th><th>Status</th></tr></thead><tbody>${invoices
-               .map(
-                 (i) =>
-                   `<tr><td><a href="/o/${esc(org.id)}/invoices/${esc(i.id)}">${day(i.issued_at)}</a></td><td>${i.number ? data(i.number) : '—'}</td><td class="num" translate="no">${String(i.cases)}</td><td class="num">${lira(i.net_kurus)}</td><td class="num">${lira(i.kdv_kurus)}</td><td class="num">${lira(i.total_kurus)}</td><td><span class="status ${i.status}">${INVOICE_STATUS[i.status]}</span></td></tr>`,
-               )
-               .join('')}</tbody></table></div>`,
+             body: filtered.length
+               ? `<div class="table-wrap"><table><thead><tr><th>Issued</th><th>Number</th><th class="num">Vehicles</th><th class="num">Total</th><th class="num" translate="no">${esc(L('Remaining', 'Kalan'))}</th><th>Status</th><th></th></tr></thead><tbody>${filtered
+                   .map((i) => {
+                     const remaining = Math.max(0, i.total_kurus - i.paid_kurus);
+                     const noticeBadge =
+                       i.status === 'issued' && i.payment_notice_at != null
+                         ? ` <span class="status active" translate="no">${esc(L('Payment notified', 'Ödeme bildirildi'))}</span>`
+                         : '';
+                     const actionLink =
+                       i.status === 'issued' && canWrite
+                         ? `<a class="button secondary btn-sm" href="/o/${esc(org.id)}/invoices/${esc(i.id)}#payment-notice" translate="no">${esc(
+                             i.payment_notice_at != null
+                               ? L('View notice', 'Bildirimi gör')
+                               : L('Notify payment', 'Ödeme bildir'),
+                           )}</a>`
+                         : `<a class="button secondary btn-sm" href="/o/${esc(org.id)}/invoices/${esc(i.id)}" translate="no">${esc(L('View', 'Aç'))}</a>`;
+                     return `<tr><td><a href="/o/${esc(org.id)}/invoices/${esc(i.id)}">${day(i.issued_at)}</a></td><td>${i.number ? data(i.number) : `<span class="hint" translate="no">${esc(L('Not set yet', 'Henüz girilmedi'))}</span>`}</td><td class="num" translate="no">${String(i.cases)}</td><td class="num">${lira(i.total_kurus)}</td><td class="num">${lira(remaining)}</td><td><span class="status ${i.status}">${INVOICE_STATUS[i.status]}</span>${noticeBadge}</td><td class="num">${actionLink}</td></tr>`;
+                   })
+                   .join('')}</tbody></table></div>`
+               : `<p class="panel" translate="no">${esc(L('No invoices match this filter.', 'Bu filtrede fatura yok.'))}</p>`,
            })}`
          : `<div class="panel empty">${scene('documents')}<p>No invoices yet. You pay only for vehicles that reach custody.</p></div>`
      }`,
   );
 }
 
+export interface InvoiceDetailOptions {
+  canWrite?: boolean;
+  now?: number;
+  done?: string | null;
+  error?: string | null;
+}
+
 export function invoiceDetail(
   nav: Nav,
   invoice: PartnerInvoice & { lines: InvoiceLine[] },
+  options: InvoiceDetailOptions = {},
 ): string {
   const org = nav.org;
   if (!org) throw new Error('invoiceDetail needs an organization');
+  const canWrite = options.canWrite ?? org.role !== 'auditor';
+  const now = options.now ?? Math.floor(Date.now() / 1000);
+  const remaining = Math.max(0, invoice.total_kurus - invoice.paid_kurus);
+  const doneMsg =
+    options.done === 'invoice_created'
+      ? L(
+          'Invoice created. Emanet Merkez has been notified.',
+          'Fatura oluşturuldu. Emanet Merkez’e bildirim gönderildi.',
+        )
+      : options.done === 'number_saved'
+        ? L('e-Fatura number saved.', 'e-Fatura numarası kaydedildi.')
+        : options.done === 'payment_notified'
+          ? L(
+              'Payment notice sent to Emanet Merkez. The invoice will be marked Paid once Emanet verifies the transfer in the bank.',
+              'Ödeme bildirimi Emanet Merkez’e iletildi. Emanet banka hareketini doğruladığında fatura Ödendi olarak işaretlenir.',
+            )
+          : null;
+
   const actions = `<a class="button secondary noprint" href="/o/${esc(org.id)}/invoices/${esc(invoice.id)}/lines.csv">${icon('download')}<span>Download the vehicles (CSV)</span></a>
     <button type="button" class="secondary noprint" data-print>${icon('file')}<span>Print</span></button>
     ${org.role === 'auditor' ? '' : `<a class="button secondary noprint" href="/o/${esc(org.id)}/support/new?category=invoice&amp;about=${encodeURIComponent(invoice.number ?? invoice.id)}">${icon('mail')}<span>Ask about this invoice</span></a>`}`;
+
+  const numberForm =
+    invoice.status === 'issued' && canWrite
+      ? `<form method="post" action="/o/${esc(org.id)}/invoices/${esc(invoice.id)}/number" class="inline-form noprint" translate="no">
+           <label>${esc(L(invoice.number ? 'Update e-Fatura number' : 'Record e-Fatura number', invoice.number ? 'e-Fatura numarasını güncelle' : 'e-Fatura numarası ekle'))}
+             <input name="number" required maxlength="32" autocomplete="off" translate="no" value="${esc(invoice.number ?? '')}" placeholder="${esc(L('e.g. GIB2026000000001', 'Örn. GIB2026000000001'))}">
+           </label>
+           <button type="submit" class="secondary">${esc(L('Save e-Fatura no.', 'Numarayı kaydet'))}</button>
+         </form>`
+      : '';
+
+  const paymentForm = (isUpdate: boolean) =>
+    `<form method="post" action="/o/${esc(org.id)}/invoices/${esc(invoice.id)}/payment-notice" class="stack" translate="no">
+       <div class="grid2">
+         <label>${esc(L('Bank reference (EFT / Havale / Dekont no)', 'Banka referansı (EFT / Havale / Dekont no)'))}
+           <input name="bank_ref" required minlength="3" maxlength="100" autocomplete="off" translate="no" value="${esc(invoice.payment_notice_ref ?? '')}" placeholder="${esc(L('e.g. EFT-2026-001234', 'Örn. EFT-2026-001234'))}">
+         </label>
+         <label>${esc(L('Amount sent (₺)', 'Gönderilen tutar (₺)'))}
+           <input name="amount" inputmode="decimal" translate="no" value="${esc(liraInput(invoice.payment_notice_amount_kurus ?? remaining))}" placeholder="${esc(liraInput(remaining))}">
+         </label>
+         <label>${esc(L('Payment date', 'Ödeme tarihi'))}
+           <input name="value_date" type="date" translate="no" value="${esc(invoice.payment_notice_value_date ?? isoTurkey(now))}">
+         </label>
+         <label>${esc(L('Note (optional)', 'Not (isteğe bağlı)'))}
+           <input name="note" maxlength="300" translate="no" value="${esc(invoice.payment_notice_note ?? '')}" placeholder="${esc(L('Bank name or transfer note', 'Banka adı veya açıklama'))}">
+         </label>
+       </div>
+       <div class="actions">
+         <button type="submit">${icon('check')}<span>${esc(
+           isUpdate
+             ? L('Update payment notice', 'Ödeme bildirimini güncelle')
+             : L('Inform Emanet that this invoice is paid', 'Ödeme yapıldığını Emanet’e bildir'),
+         )}</span></button>
+       </div>
+     </form>`;
+
+  const paymentNoticeSection =
+    invoice.status === 'issued'
+      ? card({
+          id: 'payment-notice',
+          title: `<span translate="no">${esc(L('Payment notice', 'Ödeme bildirimi'))}</span>`,
+          body:
+            invoice.payment_notice_at != null
+              ? `<div class="notice-box" translate="no">
+                   <p><strong>${esc(L('Payment notice sent — awaiting Emanet bank verification', 'Ödeme bildirimi iletildi — Emanet banka doğrulaması bekleniyor'))}</strong></p>
+                   <dl class="facts">
+                     <dt>${esc(L('Reported at', 'Bildirim zamanı'))}</dt><dd>${moment(invoice.payment_notice_at)}</dd>
+                     <dt>${esc(L('Bank reference', 'Banka referansı'))}</dt><dd><span class="copy-inline"><code>${esc(invoice.payment_notice_ref ?? '')}</code>${copyBtn(invoice.payment_notice_ref ?? '')}</span></dd>
+                     <dt>${esc(L('Reported amount', 'Bildirilen tutar'))}</dt><dd>${lira(invoice.payment_notice_amount_kurus ?? remaining)}</dd>
+                     ${invoice.payment_notice_value_date ? `<dt>${esc(L('Payment date', 'Ödeme tarihi'))}</dt><dd>${esc(invoice.payment_notice_value_date)}</dd>` : ''}
+                     ${invoice.payment_notice_note ? `<dt>${esc(L('Note', 'Not'))}</dt><dd>${esc(invoice.payment_notice_note)}</dd>` : ''}
+                   </dl>
+                   <p class="hint">${esc(
+                     L(
+                       'Only Emanet Merkez marks an invoice as Paid after matching your bank transfer. You will receive an email and an invoice.paid webhook as soon as it is confirmed.',
+                       'Faturayı yalnızca Emanet Merkez, banka hareketinizi eşleştirdikten sonra Ödendi olarak işaretler. Onaylandığında e-posta ve invoice.paid webhook bildirimi alırsınız.',
+                     ),
+                   )}</p>
+                 </div>
+                 ${
+                   canWrite
+                     ? `<details class="noprint" translate="no"><summary>${esc(L('Update payment reference or details', 'Banka referansını veya bilgileri güncelle'))}</summary>${paymentForm(true)}</details>`
+                     : ''
+                 }`
+              : canWrite
+                ? `<p class="hint" translate="no">${esc(
+                    L(
+                      'Once you send the bank transfer for these delivered vehicles, let Emanet know here (or via POST /api/v1/invoices/{id}/payment-notice). Only Emanet Merkez marks the invoice Paid after confirming receipt in the bank.',
+                      'Yediemine teslim edilen bu araçların ödemesini yaptığınızda buradan (veya POST /api/v1/invoices/{id}/payment-notice API’siyle) Emanet’e bildirin. Fatura yalnızca Emanet Merkez banka hareketini doğruladıktan sonra Ödendi olur.',
+                    ),
+                  )}</p>
+                   ${paymentForm(false)}`
+                : `<p class="hint" translate="no">${esc(
+                    L(
+                      'No payment notice has been sent for this invoice yet.',
+                      'Bu fatura için henüz ödeme bildirimi gönderilmedi.',
+                    ),
+                  )}</p>`,
+        })
+      : '';
+
   return layout(
     'Invoice',
     { ...nav, current: 'invoices' },
-    `${pageHead({
-      above: crumbs([
-        `<a href="/o/${esc(org.id)}/invoices">Invoices</a>`,
-        invoice.number ? data(invoice.number) : day(invoice.issued_at),
-      ]),
-      title: `Invoice of ${day(invoice.issued_at)}`,
-      badge: `<span class="status ${invoice.status}">${INVOICE_STATUS[invoice.status]}</span>`,
-      actions,
-    })}
+    `${doneMsg ? `<p class="notice" role="status" translate="no">${esc(doneMsg)}</p>` : ''}
+     ${options.error ? `<p class="error" role="alert" translate="no">${esc(options.error)}</p>` : ''}
+     ${pageHead({
+       above: crumbs([
+         `<a href="/o/${esc(org.id)}/invoices">Invoices</a>`,
+         invoice.number ? data(invoice.number) : day(invoice.issued_at),
+       ]),
+       title: `Invoice of ${day(invoice.issued_at)}`,
+       badge: `<span class="status ${invoice.status}">${INVOICE_STATUS[invoice.status]}</span>${
+         invoice.status === 'issued' && invoice.payment_notice_at != null
+           ? ` <span class="status active" translate="no">${esc(L('Payment notified', 'Ödeme bildirildi'))}</span>`
+           : ''
+       }`,
+       actions,
+     })}
      ${card({
        title: 'Summary',
        body: `<dl class="facts">
@@ -174,12 +375,15 @@ export function invoiceDetail(
          }
          <dt>To pay Emanet</dt><dd>${lira(invoice.total_kurus)}</dd>
          <dt>Paid</dt><dd>${lira(invoice.paid_kurus)}</dd>
+         <dt translate="no">${esc(L('Remaining', 'Kalan'))}</dt><dd>${lira(remaining)}</dd>
          <dt>Status</dt><dd><span class="status ${invoice.status}">${INVOICE_STATUS[invoice.status]}</span></dd>
        </dl>
+       ${numberForm}
        ${invoice.kdv_withheld_kurus ? '<p class="hint">As a buyer that withholds VAT (belirlenmiş alıcı), you pay the withheld part of the VAT to the tax office yourself and declare it; pay Emanet the rest.</p>' : ''}
        <p class="hint">This page lists what is invoiced. The official invoice is the e-invoice (e-Fatura) sent to your accounting. If it has not reached you, ask us.</p>
        <p class="hint noprint">To keep a copy, use your browser’s Print and choose Save as PDF.</p>`,
      })}
+     ${paymentNoticeSection}
      ${card({
        title: 'Vehicles',
        count: String(invoice.lines.length),

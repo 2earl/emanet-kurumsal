@@ -41,6 +41,10 @@ function statusOf(error: string): 400 | 401 | 403 | 404 | 409 | 422 | 429 {
       'vin_mismatch',
       'conflict_retry',
       'delivery_in_review',
+      'duplicate_invoice_number',
+      'invoice_already_paid',
+      'invoice_not_open',
+      'invoice_not_delivered',
     ].includes(error)
   )
     return 409;
@@ -248,16 +252,154 @@ export function createApi(now: () => number) {
     return reply(c, await core(c.env).caseTimeline(c.get('orgId'), c.req.param('id')));
   });
 
+  const INVOICE_FILTERS = ['unpaid', 'issued', 'paid', 'cancelled'] as const;
+  type InvoiceFilter = (typeof INVOICE_FILTERS)[number];
+
   api.get('/invoices', async (c) => {
     const denied = await allowed(c, 'emanet:invoices.read');
     if (denied) return denied;
-    return reply(c, await core(c.env).invoices(c.get('orgId')));
+    const status = c.req.query('status');
+    if (status !== undefined && !INVOICE_FILTERS.includes(status as InvoiceFilter)) {
+      return c.json(
+        { error: 'invalid_status', detail: 'Use unpaid, issued, paid, or cancelled.' },
+        400,
+      );
+    }
+    return reply(
+      c,
+      await core(c.env).invoices(c.get('orgId'), (status as InvoiceFilter | undefined) ?? null),
+    );
+  });
+
+  api.get('/invoices/uninvoiced', async (c) => {
+    const denied = await allowed(c, 'emanet:invoices.read');
+    if (denied) return denied;
+    const result = await core(c.env).uninvoiced?.(c.get('orgId'));
+    if (!result) return c.json({ count: 0, net_kurus: 0, cases: [] });
+    return reply(c, result);
+  });
+
+  api.post('/invoices', async (c) => {
+    const denied = await allowed(c, 'emanet:cases.write');
+    if (denied) return denied;
+    const rawText = await c.req.text();
+    if (rawText.length > MAX_BODY_BYTES) return c.json({ error: 'invalid_json' }, 400);
+    let parsed: Record<string, unknown> = {};
+    if (rawText.trim() !== '') {
+      try {
+        const val = JSON.parse(rawText) as unknown;
+        if (!isObject(val)) return c.json({ error: 'invalid_json' }, 400);
+        parsed = val;
+      } catch {
+        return c.json({ error: 'invalid_json' }, 400);
+      }
+    }
+    if (
+      parsed.number !== undefined &&
+      parsed.number !== null &&
+      typeof parsed.number !== 'string'
+    ) {
+      return c.json({ error: 'invalid_invoice_number' }, 422);
+    }
+    if (parsed.uuid !== undefined && parsed.uuid !== null && typeof parsed.uuid !== 'string') {
+      return c.json({ error: 'invalid_json', detail: 'uuid must be a string.' }, 400);
+    }
+    if (
+      parsed.case_ids !== undefined &&
+      (!Array.isArray(parsed.case_ids) || !parsed.case_ids.every((id) => typeof id === 'string'))
+    ) {
+      return c.json({ error: 'invalid_case_ids' }, 422);
+    }
+    const result = await core(c.env).createInvoice?.(c.get('orgId'), actor(c), {
+      ...(typeof parsed.number === 'string' ? { number: parsed.number } : {}),
+      ...(typeof parsed.uuid === 'string' ? { uuid: parsed.uuid } : {}),
+      ...(Array.isArray(parsed.case_ids) ? { case_ids: parsed.case_ids } : {}),
+    });
+    if (!result) return c.json({ error: 'not_found' }, 404);
+    if (result.ok) return c.json(result.value, 201);
+    return reply(c, result);
   });
 
   api.get('/invoices/:id', async (c) => {
     const denied = await allowed(c, 'emanet:invoices.read');
     if (denied) return denied;
     return reply(c, await core(c.env).invoice(c.get('orgId'), c.req.param('id')));
+  });
+
+  api.post('/invoices/:id/number', async (c) => {
+    const denied = await allowed(c, 'emanet:cases.write');
+    if (denied) return denied;
+    const body = await readJson(c);
+    if (!body.ok || !isObject(body.value) || typeof body.value.number !== 'string') {
+      return c.json({ error: 'invalid_json', detail: 'Send { "number": "…" }.' }, 400);
+    }
+    if (
+      body.value.uuid !== undefined &&
+      body.value.uuid !== null &&
+      typeof body.value.uuid !== 'string'
+    ) {
+      return c.json({ error: 'invalid_json', detail: 'uuid must be a string.' }, 400);
+    }
+    const result = await core(c.env).setInvoiceNumber?.(
+      c.get('orgId'),
+      actor(c),
+      c.req.param('id'),
+      {
+        number: body.value.number,
+        uuid: typeof body.value.uuid === 'string' ? body.value.uuid : null,
+      },
+    );
+    if (!result) return c.json({ error: 'not_found' }, 404);
+    if (result.ok) {
+      return c.json({
+        id: c.req.param('id'),
+        number: body.value.number.trim().toUpperCase(),
+      });
+    }
+    return reply(c, result);
+  });
+
+  api.post('/invoices/:id/payment-notice', async (c) => {
+    const denied = await allowed(c, 'emanet:cases.write');
+    if (denied) return denied;
+    const body = await readJson(c);
+    if (!body.ok || !isObject(body.value) || typeof body.value.bank_ref !== 'string') {
+      return c.json({ error: 'invalid_json', detail: 'Send { "bank_ref": "…" }.' }, 400);
+    }
+    if (
+      body.value.amount_kurus !== undefined &&
+      body.value.amount_kurus !== null &&
+      typeof body.value.amount_kurus !== 'number'
+    ) {
+      return c.json({ error: 'invalid_amount' }, 422);
+    }
+    if (
+      body.value.value_date !== undefined &&
+      body.value.value_date !== null &&
+      typeof body.value.value_date !== 'string'
+    ) {
+      return c.json({ error: 'invalid_value_date' }, 422);
+    }
+    if (
+      body.value.note !== undefined &&
+      body.value.note !== null &&
+      typeof body.value.note !== 'string'
+    ) {
+      return c.json({ error: 'invalid_note' }, 422);
+    }
+    const result = await core(c.env).notifyInvoicePayment?.(
+      c.get('orgId'),
+      actor(c),
+      c.req.param('id'),
+      {
+        bank_ref: body.value.bank_ref,
+        amount_kurus: typeof body.value.amount_kurus === 'number' ? body.value.amount_kurus : null,
+        value_date: typeof body.value.value_date === 'string' ? body.value.value_date : null,
+        note: typeof body.value.note === 'string' ? body.value.note : null,
+      },
+    );
+    if (!result) return c.json({ error: 'not_found' }, 404);
+    return reply(c, result);
   });
 
   api.post('/cases/:id/withdraw', async (c) => {

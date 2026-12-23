@@ -1064,17 +1064,142 @@ export function createApp(now: () => number) {
     });
   });
 
+  /** Parses a lira input such as "12000", "12.000,50", or "12000.50" into kuruş. */
+  const parseLiraInput = (raw: string): number | null => {
+    const s = raw.trim().replace(/\s+/g, '').replace(/^₺/, '');
+    if (!s) return null;
+    const normalized =
+      s.includes(',') && s.includes('.')
+        ? s.replace(/\./g, '').replace(',', '.')
+        : s.includes(',')
+          ? s.replace(',', '.')
+          : s;
+    if (!/^\d+(?:\.\d{1,2})?$/.test(normalized)) return null;
+    const kurus = Math.round(Number(normalized) * 100);
+    return Number.isSafeInteger(kurus) && kurus > 0 ? kurus : null;
+  };
+
+  const INVOICE_ERROR: Record<string, string> = {
+    nothing_to_invoice: 'There are no delivered vehicles waiting to be invoiced.',
+    invalid_invoice_number:
+      'Enter a valid e-invoice number (3 to 32 letters, digits, or dashes, e.g. GIB2026000000001).',
+    duplicate_invoice_number: 'This e-invoice number is already recorded on another invoice.',
+    invoice_already_paid: 'This invoice is already marked Paid.',
+    invoice_not_open: 'Only open invoices can be updated.',
+    invoice_not_delivered:
+      'Payment notices can only be sent for invoices whose vehicles are in custody.',
+    invalid_bank_ref: 'Enter the bank payment reference (at least 3 characters).',
+    invalid_amount: 'Enter a valid amount in Turkish lira (for example 12000 or 12000,50).',
+    invalid_value_date: 'Choose a valid payment date (YYYY-MM-DD).',
+    invalid_note: 'Keep the note under 300 characters.',
+  };
+
   app.get('/o/:org/invoices', async (c) => {
-    const result = await core(c.env).invoices(org(c).orgId);
+    const apiCore = core(c.env);
+    const [result, uninvoicedResult] = await Promise.all([
+      apiCore.invoices(org(c).orgId),
+      apiCore.uninvoiced
+        ? apiCore.uninvoiced(org(c).orgId)
+        : Promise.resolve({ ok: true as const, value: { count: 0, net_kurus: 0, cases: [] } }),
+    ]);
     if (!result.ok) throw new Error(`core: ${result.error}`);
-    return c.html(invoiceList(nav(c), result.value));
+    const uninvoiced = uninvoicedResult.ok ? uninvoicedResult.value : null;
+    const statusParam = c.req.query('status') ?? 'all';
+    const filter =
+      statusParam === 'unpaid' || statusParam === 'notified' || statusParam === 'paid'
+        ? statusParam
+        : 'all';
+    const errCode = c.req.query('error') ?? '';
+    return c.html(
+      invoiceList(nav(c), result.value, {
+        uninvoiced,
+        filter,
+        canWrite: may(c, 'emanet:cases.write'),
+        error: INVOICE_ERROR[errCode] ?? null,
+      }),
+    );
+  });
+
+  app.post('/o/:org/invoices', async (c) => {
+    if (!may(c, 'emanet:cases.write')) return c.text('Forbidden', 403);
+    const body = await c.req.parseBody();
+    const number = typeof body.number === 'string' ? body.number.trim() : '';
+    const result = await core(c.env).createInvoice?.(org(c).orgId, `user:${uid(c)}`, {
+      ...(number ? { number } : {}),
+    });
+    if (!result) return c.redirect(`/o/${org(c).orgId}/invoices?error=nothing_to_invoice`, 303);
+    if (!result.ok) {
+      return c.redirect(
+        `/o/${org(c).orgId}/invoices?error=${encodeURIComponent(result.error)}`,
+        303,
+      );
+    }
+    return c.redirect(`/o/${org(c).orgId}/invoices/${result.value.id}?done=invoice_created`, 303);
   });
 
   app.get('/o/:org/invoices/:id', async (c) => {
     const result = await core(c.env).invoice(org(c).orgId, c.req.param('id'));
     if (!result.ok)
       return c.html(pages.problem(nav(c), 'Not found', 'This invoice doesn’t exist.'), 404);
-    return c.html(invoiceDetail(nav(c), result.value));
+    const doneCode = c.req.query('done') ?? '';
+    const errCode = c.req.query('error') ?? '';
+    return c.html(
+      invoiceDetail(nav(c), result.value, {
+        canWrite: may(c, 'emanet:cases.write'),
+        now: c.get('now'),
+        done: doneCode || null,
+        error: INVOICE_ERROR[errCode] ?? null,
+      }),
+    );
+  });
+
+  app.post('/o/:org/invoices/:id/number', async (c) => {
+    if (!may(c, 'emanet:cases.write')) return c.text('Forbidden', 403);
+    const id = c.req.param('id');
+    const body = await c.req.parseBody();
+    const number = typeof body.number === 'string' ? body.number.trim() : '';
+    const result = await core(c.env).setInvoiceNumber?.(org(c).orgId, `user:${uid(c)}`, id, {
+      number,
+    });
+    if (!result) return c.redirect(`/o/${org(c).orgId}/invoices/${id}`, 303);
+    if (!result.ok) {
+      return c.redirect(
+        `/o/${org(c).orgId}/invoices/${id}?error=${encodeURIComponent(result.error)}`,
+        303,
+      );
+    }
+    return c.redirect(`/o/${org(c).orgId}/invoices/${id}?done=number_saved`, 303);
+  });
+
+  app.post('/o/:org/invoices/:id/payment-notice', async (c) => {
+    if (!may(c, 'emanet:cases.write')) return c.text('Forbidden', 403);
+    const id = c.req.param('id');
+    const body = await c.req.parseBody();
+    const bankRef = typeof body.bank_ref === 'string' ? body.bank_ref.trim() : '';
+    const amountRaw = typeof body.amount === 'string' ? body.amount.trim() : '';
+    const valueDate = typeof body.value_date === 'string' ? body.value_date.trim() : '';
+    const note = typeof body.note === 'string' ? body.note.trim() : '';
+    let amountKurus: number | null = null;
+    if (amountRaw) {
+      amountKurus = parseLiraInput(amountRaw);
+      if (amountKurus === null) {
+        return c.redirect(`/o/${org(c).orgId}/invoices/${id}?error=invalid_amount`, 303);
+      }
+    }
+    const result = await core(c.env).notifyInvoicePayment?.(org(c).orgId, `user:${uid(c)}`, id, {
+      bank_ref: bankRef,
+      amount_kurus: amountKurus,
+      value_date: valueDate || null,
+      note: note || null,
+    });
+    if (!result) return c.redirect(`/o/${org(c).orgId}/invoices/${id}`, 303);
+    if (!result.ok) {
+      return c.redirect(
+        `/o/${org(c).orgId}/invoices/${id}?error=${encodeURIComponent(result.error)}`,
+        303,
+      );
+    }
+    return c.redirect(`/o/${org(c).orgId}/invoices/${id}?done=payment_notified`, 303);
   });
 
   const csvResponse = (body: string, name: string) =>

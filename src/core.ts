@@ -268,6 +268,47 @@ export interface PartnerInvoice {
   paid_kurus: number;
   status: 'issued' | 'paid' | 'cancelled';
   cases: number;
+  created_by?: string;
+  payment_notice_at?: number | null;
+  payment_notice_ref?: string | null;
+  payment_notice_amount_kurus?: number | null;
+  payment_notice_value_date?: string | null;
+  payment_notice_note?: string | null;
+}
+
+export interface PartnerUninvoicedCase {
+  case_id: string;
+  external_ref: string;
+  plate: string | null;
+  delivered_at: number | null;
+  fee_kurus: number;
+}
+
+export interface PartnerUninvoiced {
+  count: number;
+  net_kurus: number;
+  cases: PartnerUninvoicedCase[];
+}
+
+export interface PartnerInvoiceCreated {
+  id: string;
+  number: string | null;
+  net_kurus: number;
+  kdv_kurus: number;
+  kdv_withholding_tenths: number;
+  kdv_withheld_kurus: number;
+  total_kurus: number;
+  cases: string[];
+}
+
+export interface PartnerPaymentNotice {
+  id: string;
+  status: 'issued';
+  payment_notice_at: number;
+  payment_notice_ref: string;
+  payment_notice_amount_kurus: number;
+  payment_notice_value_date: string | null;
+  payment_notice_note: string | null;
 }
 
 export interface InvoiceLine {
@@ -372,11 +413,37 @@ export interface PartnerApi {
     caseId: string,
     documentId: string,
   ): Promise<Result<{ file_ref: string; kind: CaseDocumentKind }>>;
-  invoices(orgId: string): Promise<Result<PartnerInvoice[]>>;
+  invoices(
+    orgId: string,
+    status?: 'issued' | 'paid' | 'cancelled' | 'unpaid' | null,
+  ): Promise<Result<PartnerInvoice[]>>;
   invoice(
     orgId: string,
     invoiceId: string,
   ): Promise<Result<PartnerInvoice & { lines: InvoiceLine[] }>>;
+  uninvoiced?(orgId: string): Promise<Result<PartnerUninvoiced>>;
+  createInvoice?(
+    orgId: string,
+    actor: string,
+    input?: { number?: string | null; uuid?: string | null; case_ids?: string[] },
+  ): Promise<Result<PartnerInvoiceCreated>>;
+  setInvoiceNumber?(
+    orgId: string,
+    actor: string,
+    invoiceId: string,
+    input: { number: string; uuid?: string | null },
+  ): Promise<Result<null>>;
+  notifyInvoicePayment?(
+    orgId: string,
+    actor: string,
+    invoiceId: string,
+    input: {
+      bank_ref: string;
+      amount_kurus?: number | null;
+      value_date?: string | null;
+      note?: string | null;
+    },
+  ): Promise<Result<PartnerPaymentNotice>>;
   openTicket(
     orgId: string,
     userId: string,

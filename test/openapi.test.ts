@@ -49,6 +49,7 @@ describe('the OpenAPI document', () => {
       'case.expired',
       'case.rejected',
       'invoice.issued',
+      'invoice.paid',
     ]);
   });
 
