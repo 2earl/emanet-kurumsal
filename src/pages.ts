@@ -1,4 +1,11 @@
-import type { CaseStatus, CaseView, FieldDefinition, OrgRole, Province } from './core';
+import type {
+  CaseStatus,
+  CaseView,
+  FieldDefinition,
+  OrgRole,
+  PartnerInvoice,
+  Province,
+} from './core';
 import { picker } from './picker';
 import { MAX_BYTES } from './csv';
 import { PLACE_KINDS } from './core';
@@ -47,6 +54,8 @@ export interface Nav {
   org?: { id: string; name: string; role: OrgRole };
   /** Support messages 2earl answered; announced on every page except the support pages. */
   answers?: number;
+  /** Open unpaid invoices for the organization, shown as a badge on Invoices in the sidebar. */
+  unpaidInvoices?: number;
   /** Current case search query, kept in sync with the topbar search field. */
   search?: string;
   current?:
@@ -177,7 +186,7 @@ export function layout(title: string, nav: Nav, body: string): string {
         ${writer ? link('new', `/o/${org.id}/cases/new`, 'plus') : ''}
         ${writer ? link('upload', `/o/${org.id}/upload`, 'upload') : ''}
         ${group('Money')}
-        ${link('invoices', `/o/${org.id}/invoices`, 'invoice')}
+        ${link('invoices', `/o/${org.id}/invoices`, 'invoice', nav.unpaidInvoices ? ` <span class="count" translate="no">${String(nav.unpaidInvoices)}</span>` : '')}
         ${link('reports', `/o/${org.id}/reports`, 'chart')}
         ${group('Help')}
         ${link('support', `/o/${org.id}/support`, 'mail', nav.answers ? ` <span class="count" translate="no">${String(nav.answers)}</span>` : '')}
@@ -361,6 +370,12 @@ export function orgPicker(choices: { orgId: string; name: string; role: OrgRole 
   return layout('Organizations', { signedIn: true }, body);
 }
 
+export interface DashboardBilling {
+  openInvoices: PartnerInvoice[];
+  uninvoicedCount: number;
+  uninvoicedNetKurus: number;
+}
+
 export function dashboard(
   nav: Nav,
   counts: Record<CaseStatus, number>,
@@ -370,9 +385,72 @@ export function dashboard(
   notice: string | null,
   /** Emanet's emails to the company's operations or billing address are being refused. */
   mailProblem: { address: string } | null = null,
+  billing: DashboardBilling | null = null,
 ): string {
   const org = nav.org;
   if (!org) throw new Error('dashboard needs an organization');
+  const openInvoices = billing?.openInvoices ?? [];
+  const openTotal = openInvoices.reduce(
+    (sum, i) => sum + Math.max(0, i.total_kurus - i.paid_kurus),
+    0,
+  );
+  const notifiedCount = openInvoices.filter((i) => i.payment_notice_at != null).length;
+  const uninvoicedCount = billing?.uninvoicedCount ?? 0;
+  const billingBanner =
+    openInvoices.length > 0 || uninvoicedCount > 0
+      ? card({
+          title: `<span translate="no">${esc(L('Invoices & payments', 'Faturalar ve ödemeler'))}</span>`,
+          body: `<div class="dash-billing" translate="no">
+            <div class="dash-billing-summary">
+              ${
+                openInvoices.length > 0
+                  ? `<p><strong>${esc(
+                      L(
+                        `${String(openInvoices.length)} unpaid invoice${openInvoices.length === 1 ? '' : 's'}`,
+                        `${String(openInvoices.length)} ödenmemiş fatura`,
+                      ),
+                    )}</strong> · ${lira(openTotal)}${
+                      notifiedCount > 0
+                        ? ` <span class="status active">${esc(L(`${String(notifiedCount)} payment notified`, `${String(notifiedCount)} ödeme bildirildi`))}</span>`
+                        : ''
+                    }</p>`
+                  : ''
+              }
+              ${
+                uninvoicedCount > 0
+                  ? `<p class="hint">${esc(
+                      L(
+                        `${String(uninvoicedCount)} delivered vehicle${uninvoicedCount === 1 ? '' : 's'} ready to invoice (${lira(billing?.uninvoicedNetKurus ?? 0)} net).`,
+                        `Faturalandırılmayı bekleyen ${String(uninvoicedCount)} yediemin aracı var.`,
+                      ),
+                    )}</p>`
+                  : ''
+              }
+            </div>
+            <div class="actions">
+              ${
+                openInvoices.length === 1 && openInvoices[0] && canWrite
+                  ? `<a class="button" href="/o/${esc(org.id)}/invoices/${esc(openInvoices[0].id)}#payment-notice">${icon('invoice')}<span>${esc(
+                      openInvoices[0].payment_notice_at != null
+                        ? L('View payment notice', 'Ödeme bildirimini gör')
+                        : L('Notify payment', 'Ödeme bildir'),
+                    )}</span></a>`
+                  : ''
+              }
+              ${
+                openInvoices.length > 0
+                  ? `<a class="button secondary" href="/o/${esc(org.id)}/invoices?status=unpaid">${esc(L('See unpaid invoices', 'Ödenmemiş faturaları gör'))}</a>`
+                  : ''
+              }
+              ${
+                uninvoicedCount > 0 && canWrite
+                  ? `<a class="button" href="/o/${esc(org.id)}/invoices#ready-to-invoice">${icon('plus')}<span>${esc(L('Create invoice', 'Fatura oluştur'))}</span></a>`
+                  : ''
+              }
+            </div>
+          </div>`,
+        })
+      : '';
   const tone: Record<CaseStatus, 'good' | 'wait' | 'info' | 'alert' | 'quiet'> = {
     active: 'good',
     pending_identity: 'wait',
@@ -445,6 +523,7 @@ export function dashboard(
        ...(actions ? { actions } : {}),
      })}
      ${tiles}
+     ${billingBanner}
      ${
        total === 0
          ? `<div class="panel empty">${scene('plate')}<h2>No vehicles yet</h2><p>Add your first vehicle with the form, upload a CSV file, or connect your systems with the <a href="/docs/api">API</a>.</p>${

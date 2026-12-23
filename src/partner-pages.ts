@@ -13,7 +13,7 @@ import type {
 } from './core';
 import { isoTurkey } from './dates';
 import { fileSize } from './attachments';
-import { card, pageHead, stat, stats } from './dash';
+import { card, pageHead, stat, stats, tabs } from './dash';
 import { icon, scene } from './icons';
 import { copyBtn, crumbs, data, day, esc, L, layout, lira, moment, plate, type Nav } from './pages';
 
@@ -120,6 +120,7 @@ export function invoiceList(
   const readyToInvoice =
     uninvoiced && uninvoiced.count > 0
       ? card({
+          id: 'ready-to-invoice',
           title: `<span translate="no">${esc(L('Delivered vehicles ready to invoice', 'Faturalandırılmayı bekleyen yediemin araçları'))}</span>`,
           count: String(uninvoiced.count),
           body: `<p class="hint" translate="no">${esc(
@@ -145,16 +146,46 @@ export function invoiceList(
               : ''
           }`,
         })
-      : '';
+      : canWrite
+        ? `<div class="billing-guide-bar" translate="no">
+             <span>${esc(
+               L(
+                 'All delivered vehicles are invoiced. When a vehicle reaches custody (yediemin), you can create its invoice here with an e-Fatura number or notify payment on any open invoice below (or via API).',
+                 'Yediemine teslim edilen tüm araçlar faturalandırıldı. Yeni bir araç yediemine teslim edildiğinde buradan e-Fatura numarasıyla fatura oluşturabilir, açık faturalarınız için ödeme bildirimi gönderebilirsiniz (arayüz veya API).',
+               ),
+             )}</span>
+             <a class="button secondary btn-sm" href="/docs/api#notify-invoice-payment">${icon('code')}<span>${esc(L('Invoice API', 'Fatura API'))}</span></a>
+           </div>`
+        : '';
 
   const tabsHtml =
     invoices.length > 0
-      ? `<nav class="tabs inv-tabs" aria-label="${esc(L('Filter invoices', 'Faturaları filtrele'))}" translate="no">
-          <a href="/o/${esc(org.id)}/invoices"${filter === 'all' ? ' aria-current="page"' : ''}>${esc(L('All', 'Tümü'))} <span class="count">${String(invoices.length)}</span></a>
-          <a href="/o/${esc(org.id)}/invoices?status=unpaid"${filter === 'unpaid' ? ' aria-current="page"' : ''}>${esc(L('Unpaid', 'Ödenmemiş'))} <span class="count">${String(open.length)}</span></a>
-          <a href="/o/${esc(org.id)}/invoices?status=notified"${filter === 'notified' ? ' aria-current="page"' : ''}>${esc(L('Payment notified', 'Ödeme bildirildi'))} <span class="count">${String(notified.length)}</span></a>
-          <a href="/o/${esc(org.id)}/invoices?status=paid"${filter === 'paid' ? ' aria-current="page"' : ''}>${esc(L('Paid', 'Ödendi'))} <span class="count">${String(paid.length)}</span></a>
-        </nav>`
+      ? tabs('Invoices', [
+          {
+            href: `/o/${esc(org.id)}/invoices`,
+            label: `<span translate="no">${esc(L('All', 'Tümü'))}</span>`,
+            count: invoices.length,
+            current: filter === 'all',
+          },
+          {
+            href: `/o/${esc(org.id)}/invoices?status=unpaid`,
+            label: `<span translate="no">${esc(L('Unpaid', 'Ödenmemiş'))}</span>`,
+            count: open.length,
+            current: filter === 'unpaid',
+          },
+          {
+            href: `/o/${esc(org.id)}/invoices?status=notified`,
+            label: `<span translate="no">${esc(L('Payment notified', 'Ödeme bildirildi'))}</span>`,
+            count: notified.length,
+            current: filter === 'notified',
+          },
+          {
+            href: `/o/${esc(org.id)}/invoices?status=paid`,
+            label: `<span translate="no">${esc(L('Paid', 'Ödendi'))}</span>`,
+            count: paid.length,
+            current: filter === 'paid',
+          },
+        ])
       : '';
 
   return layout(
