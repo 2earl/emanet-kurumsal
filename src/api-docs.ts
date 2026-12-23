@@ -6,7 +6,7 @@
 import { icon } from './icons';
 import { currentLocale } from './i18n';
 import { API_VERSION, CASE_EXAMPLE, CASE_VIEW_EXAMPLE, ERRORS, EVENT_EXAMPLES } from './openapi';
-import { esc, layout } from './pages';
+import { type Nav, esc, layout } from './pages';
 
 type Loc = 'en' | 'tr';
 type Method = 'GET' | 'POST';
@@ -742,7 +742,7 @@ function endpoint(e: Endpoint, base: string, l: Loc): string {
   </section>`;
 }
 
-export function apiDocs(origin: string, loginOrigin: string): string {
+export function apiDocs(nav: Nav, origin: string, loginOrigin: string): string {
   const l: Loc = currentLocale() === 'tr' ? 'tr' : 'en';
   const T = (en: string, tr: string) => (l === 'tr' ? tr : en);
   const base = `${origin}/api/v1`;
@@ -1022,5 +1022,5 @@ ${JSON.stringify(EVENT_EXAMPLES['case.delivered'])}`,
   </section>
 
   </article></div></div>`;
-  return layout('API', { signedIn: false }, body);
+  return layout('API', nav, body);
 }

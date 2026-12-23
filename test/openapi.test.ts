@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createApi } from '../src/api';
 import { DOCUMENTED } from '../src/api-docs';
 import { ERRORS, openapi, toYaml } from '../src/openapi';
-import { request } from './helpers';
+import { request, signIn } from './helpers';
 
 /** The reference page, the OpenAPI document and the routes all describe the same API. */
 
@@ -97,5 +97,15 @@ describe('the reference page', () => {
     expect(en).toContain('Idempotency and retries');
     expect(tr).toContain('Yinelenebilirlik ve yeniden deneme');
     expect(tr).not.toContain('Idempotency and retries');
+  });
+
+  it('offers sign-in only to someone signed out', async () => {
+    const out = await (await request('/docs/api')).text();
+    expect(out).toContain('href="/signin"');
+    expect(out).not.toContain('action="/signout"');
+    const cookie = await signIn('owner-1!aal2');
+    const signedIn = await (await request('/docs/api', { headers: { Cookie: cookie } })).text();
+    expect(signedIn).not.toContain('href="/signin"');
+    expect(signedIn).toContain('action="/signout"');
   });
 });
