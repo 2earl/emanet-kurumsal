@@ -666,11 +666,16 @@ export function createApp(now: () => number) {
 
   app.get('/o/:org', async (c) => {
     const soon = c.get('now') + 3 * 86_400;
-    const [counts, recent, ending] = await Promise.all([
-      core(c.env).counts(org(c).orgId),
-      core(c.env).listCases(org(c).orgId, { limit: 10 }),
+    const apiCore = core(c.env);
+    const [counts, recent, ending, unpaidInvoices, uninvoiced] = await Promise.all([
+      apiCore.counts(org(c).orgId),
+      apiCore.listCases(org(c).orgId, { limit: 10 }),
       // Open cases (with agents or waiting for staff) whose confirmation runs out soon.
-      core(c.env).listCases(org(c).orgId, { expiringBefore: soon, limit: 200 }),
+      apiCore.listCases(org(c).orgId, { expiringBefore: soon, limit: 200 }),
+      apiCore.invoices(org(c).orgId, 'unpaid').catch(() => ({ ok: false as const, error: 'err' })),
+      apiCore.uninvoiced
+        ? apiCore.uninvoiced(org(c).orgId).catch(() => ({ ok: false as const, error: 'err' }))
+        : Promise.resolve({ ok: true as const, value: { count: 0, net_kurus: 0, cases: [] } }),
     ]);
     if (!counts.ok || !recent.ok || !ending.ok) throw new Error('core unavailable');
     const expiring = [...ending.value.cases]
@@ -678,21 +683,28 @@ export function createApp(now: () => number) {
       .slice(0, 50);
     let mailProblem: { address: string } | null = null;
     try {
-      const found = await core(c.env).mailProblem(org(c).orgId);
+      const found = await apiCore.mailProblem(org(c).orgId);
       if (found.ok) mailProblem = found.value;
     } catch {
       mailProblem = null;
     }
+    const openInvoices = unpaidInvoices.ok ? unpaidInvoices.value : [];
+    const uninvoicedData = uninvoiced.ok ? uninvoiced.value : { count: 0, net_kurus: 0, cases: [] };
     // Most recent first on the overview.
     return c.html(
       pages.dashboard(
-        nav(c),
+        { ...nav(c), unpaidInvoices: openInvoices.length },
         counts.value,
         [...recent.value.cases].reverse(),
         expiring,
         may(c, 'emanet:cases.write'),
         confirmedText(c.req.query('confirmed')),
         mailProblem,
+        {
+          openInvoices,
+          uninvoicedCount: uninvoicedData.count,
+          uninvoicedNetKurus: uninvoicedData.net_kurus,
+        },
       ),
     );
   });
