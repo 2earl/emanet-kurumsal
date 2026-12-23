@@ -11,10 +11,11 @@ import type {
   Report,
   TimelineEvent,
 } from './core';
-import { isoTurkey } from './dates';
+import { dateText, isoTurkey } from './dates';
 import { fileSize } from './attachments';
 import { card, pageHead, stat, stats, tabs } from './dash';
 import { icon, scene } from './icons';
+import { invoiceSheet, invoiceTitle } from './invoice-print';
 import { copyBtn, crumbs, data, day, esc, L, layout, lira, moment, plate, type Nav } from './pages';
 
 /**
@@ -262,6 +263,8 @@ export function invoiceList(
 export interface InvoiceDetailOptions {
   canWrite?: boolean;
   now?: number;
+  /** The company's registered name, for the printed document. */
+  buyer?: string;
   done?: string | null;
   error?: string | null;
 }
@@ -292,7 +295,7 @@ export function invoiceDetail(
           : null;
 
   const actions = `<a class="button secondary noprint" href="/o/${esc(org.id)}/invoices/${esc(invoice.id)}/lines.csv">${icon('download')}<span>Download the vehicles (CSV)</span></a>
-    <button type="button" class="secondary noprint" data-print>${icon('file')}<span>Print</span></button>
+    <button type="button" class="secondary noprint" data-print>${icon('file')}<span>Print or save as PDF</span></button>
     ${org.role === 'auditor' ? '' : `<a class="button secondary noprint" href="/o/${esc(org.id)}/support/new?category=invoice&amp;about=${encodeURIComponent(invoice.number ?? invoice.id)}">${icon('mail')}<span>Ask about this invoice</span></a>`}`;
 
   const numberForm =
@@ -376,7 +379,7 @@ export function invoiceDetail(
       : '';
 
   return layout(
-    'Invoice',
+    invoiceTitle(invoice, dateText(invoice.issued_at)),
     { ...nav, current: 'invoices' },
     `${doneMsg ? `<p class="notice" role="status" translate="no">${esc(doneMsg)}</p>` : ''}
      ${options.error ? `<p class="error" role="alert" translate="no">${esc(options.error)}</p>` : ''}
@@ -412,7 +415,7 @@ export function invoiceDetail(
        ${numberForm}
        ${invoice.kdv_withheld_kurus ? '<p class="hint">As a buyer that withholds VAT (belirlenmiş alıcı), you pay the withheld part of the VAT to the tax office yourself and declare it; pay Emanet the rest.</p>' : ''}
        <p class="hint">This page lists what is invoiced. The official invoice is the e-invoice (e-Fatura) sent to your accounting. If it has not reached you, ask us.</p>
-       <p class="hint noprint">To keep a copy, use your browser’s Print and choose Save as PDF.</p>`,
+       <p class="hint noprint">To keep a copy, choose Print, then Save as PDF.</p>`,
      })}
      ${paymentNoticeSection}
      ${card({
@@ -426,6 +429,7 @@ export function invoiceDetail(
          )
          .join('')}</tbody></table></div>`,
      })}`,
+    invoiceSheet(invoice, options.buyer ?? org.name, now),
   );
 }
 

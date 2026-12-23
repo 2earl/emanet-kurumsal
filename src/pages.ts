@@ -39,7 +39,7 @@ export const data = (value: string) => `<span translate="no">${esc(value)}</span
 export const copyBtn = (value: string) =>
   `<button type="button" class="secondary copy-btn noprint" data-copy="${esc(value)}">Copy</button>`;
 
-const MARK =
+export const MARK =
   '<svg viewBox="0 0 100 100" aria-hidden="true" focusable="false">' +
   '<path fill="#F15A24" d="M0 0 50 50V100L0 50Z"/>' +
   '<path fill="#F7931E" d="M100 0 50 50V100L100 50Z"/>' +
@@ -62,9 +62,14 @@ export interface Nav {
     'dashboard' | 'cases' | 'new' | 'upload' | 'invoices' | 'reports' | 'integrations' | 'support';
 }
 
-export function plate(value: string, size: '' | 'large' = ''): string {
+/** 34ABC123 as it is read: 34 ABC 123. */
+export function plateText(value: string): string {
   const m = /^(\d{2})([A-Z]{1,3})(\d{2,4})$/.exec(value);
-  const text = m ? `${m[1] ?? ''} ${m[2] ?? ''} ${m[3] ?? ''}` : value;
+  return m ? `${m[1] ?? ''} ${m[2] ?? ''} ${m[3] ?? ''}` : value;
+}
+
+export function plate(value: string, size: '' | 'large' = ''): string {
+  const text = plateText(value);
   return `<span class="plate${size ? ` ${size}` : ''}" translate="no"><span>${esc(text)}</span></span>`;
 }
 
@@ -170,8 +175,9 @@ const SECTION_NAME: Record<NonNullable<Nav['current']>, string> = {
 /**
  * Every page (2earl dashboard layout): the organization and its sections in a rail on the left (a
  * menu on a phone), a top bar with where you are, the case search and the one quick action.
+ * `sheet`, on the invoice page, is the document that prints in place of the page.
  */
-export function layout(title: string, nav: Nav, body: string): string {
+export function layout(title: string, nav: Nav, body: string, sheet = ''): string {
   const org = nav.org;
   const writer = org ? org.role !== 'auditor' : false;
   const link = (key: NonNullable<Nav['current']>, href: string, glyph: IconName, extra = '') =>
@@ -221,7 +227,7 @@ export function layout(title: string, nav: Nav, body: string): string {
 <meta name="theme-color" content="#f6f7f9" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0d0e11" media="(prefers-color-scheme: dark)">
 <title>${esc(title)} · Emanet Kurumsal</title>
-<link rel="stylesheet" href="/app.css">
+<link rel="stylesheet" href="/app.css">${sheet ? '\n<link rel="stylesheet" href="/invoice-print.css" media="print">' : ''}
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <script src="/app.js" defer></script>
 </head>
@@ -251,6 +257,7 @@ ${wrapTables(body)}
   ${languageSwitcher()}
 </footer>
 </div>
+${sheet}
 </body>
 </html>`;
 }
