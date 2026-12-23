@@ -456,7 +456,9 @@ export function createApp(now: () => number) {
     return c.redirect('/?requested=1', 303);
   });
 
-  app.get('/docs/api', (c) => c.html(apiDocs(c.env.SITE_ORIGIN, c.env.AUTHORIZATION_SERVER)));
+  app.get('/docs/api', (c) =>
+    c.html(apiDocs(nav(c), c.env.SITE_ORIGIN, c.env.AUTHORIZATION_SERVER)),
+  );
 
   // The same reference for machines: import it into Postman, Insomnia or a code generator.
   // Public and readable from other origins, like the page; it describes the API, not anyone's data.
